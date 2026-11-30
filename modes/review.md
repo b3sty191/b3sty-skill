@@ -26,7 +26,7 @@ Deterministic entry-point ledger, not an eyeballed grep:
 python3 <skill-dir>/scripts/b3sty_audit_ledger.py <target> -o <out>/ledger.json
 ```
 
-One unit per untrusted boundary - net events, built-in client events, NUI callbacks, commands, exports, framework/ox_lib callbacks, HTTP handlers, SQL calls, replicated state-bag handlers, browser XSS sinks - each with `file:line` and a `side` (server/client/either) for input hostility. It over-reports by design. Guidance mode may inventory by hand; every boundary you review is still a ledger unit or a noted addition.
+One unit per untrusted boundary - net events, built-in client events, NUI callbacks, commands, exports, framework/ox_lib callbacks, HTTP handlers, SQL calls, replicated state-bag handlers, browser XSS sinks - each with `file:line` and a `side` read from `fxmanifest.lua`: `server`, `client`, `shared`, or `unlisted` (a Lua file the manifest never loads - dead code, or loaded some other way: check before skipping it); `side_from: rule` means no manifest was found and the side is a guess. A server-side unit takes hostile client input; a client-side net event receives server data. It over-reports by design. Guidance mode may inventory by hand; every boundary you review is still a ledger unit or a noted addition.
 
 The ledger is the coverage claim: a closed unit with the paths you read, never "I reviewed auth". Close a unit only after reading its handler to the sink; a boundary the scan missed (dynamic event name, indirect dispatch) gets its own unit, never a silent review.
 
