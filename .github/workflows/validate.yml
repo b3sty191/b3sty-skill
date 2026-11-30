@@ -19,3 +19,4 @@ jobs:
       - run: python scripts/b3sty_audit_ledger.py --selftest
       - run: python scripts/validate_audit_findings.py --selftest
       - run: python evals/score.py --selftest
+      - run: python evals/prepare_blind_run.py --out "$RUNNER_TEMP/blind"

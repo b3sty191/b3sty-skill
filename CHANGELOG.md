@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-11-30 - FiveM Enhanced, a ledger that reads the manifest, a benchmark that checks the bug
+
+### What this update helps with
+
+**FiveM for GTAV Enhanced.** Each change was checked against the Cfx.re docs (`legacy-vs-enhanced`):
+- A server ID is reused at once after a disconnect on Enhanced. Legacy wraps only at 65535. `skills/common/runtime.md` and `give-value-hardening.md` used to call reuse during an `.await` practically impossible. They now say to capture the identifier or character before the yield and apply the result to that character. The hardened example releases only its own lock.
+- NUI callback strict mode is on by default on Enhanced. A blocked call gets 403 there and 404 on Legacy (`skills/common/nui.md`).
+- `stream_enhanced/` replaces `stream/` on Enhanced when present (`skills/common/streaming.md`).
+- The new FiveM Enhanced section in `skills/fivem/rules.md` lists the rest: big mode only, state bag callbacks, `full` lockdown, no escrow, KVP migration, .NET 10, no builder resources, Mumble deprecated.
+
+**Audit ledger sides.** `scripts/b3sty_audit_ledger.py` reads `client_scripts`, `server_scripts` and `shared_scripts` from `fxmanifest.lua`, with `*` and `**` globs. It sets each unit's `side` from where the file actually loads: `client`, `server`, `shared` or `unlisted`. `side_from` says whether that came from the manifest or from the rule. A `:client:` event in a client file was reported as server, and `RegisterNuiCallback` (the casing in the Cfx Lua docs) was not detected at all. Both are fixed and covered by the selftest, along with `RegisterRawNuiCallback` and `__cfx_nui:` handlers.
+
+**A benchmark that gives credit for the right bug only.**
+- `evals/score.py` used to accept any finding on the right file with one keyword. "Marker text on the HUD may not display fully" counted as the `Wait(0)` loop. A finding now needs a trace step on the defect's line range and a claim that names its mechanism. Terms are mostly code tokens, so findings written in Thai still match.
+- `min_severity` now separates strict recall from lenient recall, and both are broken down by `category`.
+- `--check-key` verifies every anchor against the fixtures.
+- An installed skill ships `evals/`, answer key included. `evals/prepare_blind_run.py` builds a workspace with only the rules and the case, and fails if anything from the key leaked in. Grading happens afterwards from the repo. CI runs the leak check.
+- New `fivem_daily_reward` case: a daily reward that pays whoever holds the ID after the awaits, a double claim with no lock, and a weekly claim done right as the decoy.
+
 ## 2026-11-26 - Native component hooks, learned the hard way
 
 ### What this update helps with

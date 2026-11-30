@@ -7,6 +7,11 @@ exports, framework/ox_lib callbacks, HTTP handlers, SQL calls, replicated
 state-bag writes, and browser XSS sinks - and writes one ledger unit per
 surface so an audit can tick every boundary off instead of eyeballing a grep.
 
+Each unit's `side` comes from the resource's `fxmanifest.lua` (or
+`__resource.lua`): `client`, `server`, or `shared` from the `*_script(s)`
+entries and their globs, or `unlisted` for a Lua file the manifest never loads.
+`side_from` says whether the manifest or the rule's default decided it.
+
 The ledger is the coverage claim: a reviewer closes a unit only after reading
 its handler. This is a lexical pre-pass, not a parser; it over-reports rather
 than miss a boundary, and every unit carries file:line so a human confirms it.
@@ -34,7 +39,10 @@ from pathlib import Path
 LUA_RULES = [
     ("net_event", "server", re.compile(r"""RegisterNetEvent\s*\(\s*["']([^"']+)["']""")),
     ("net_event", "server", re.compile(r"""RegisterServerEvent\s*\(\s*["']([^"']+)["']""")),
-    ("nui_callback", "client", re.compile(r"""RegisterNUICallback\s*\(\s*["']([^"']+)["']""")),
+    # RegisterNUICallback is the legacy Lua API; current docs use the RegisterNuiCallback /
+    # RegisterRawNuiCallback natives; the oldest form is RegisterNuiCallbackType + `__cfx_nui:<name>`.
+    ("nui_callback", "client", re.compile(r"""Register(?:NUI|Nui|RawNui)Callback(?:Type)?\s*\(\s*["']([^"']+)["']""")),
+    ("nui_callback", "client", re.compile(r"""AddEventHandler\s*\(\s*["']__cfx_nui:([^"']+)["']""")),
     ("command", "server", re.compile(r"""RegisterCommand\s*\(\s*["']([^"']+)["']""")),
     ("callback", "server", re.compile(r"""lib\.callback\.register\s*\(\s*["']([^"']+)["']""")),
     ("callback", "server", re.compile(r"""(?:ESX\.RegisterServerCallback|QBCore\.Functions\.CreateCallback|RSGCore\.Functions\.CreateCallback|\w+\.addRpcCallback)\s*\(\s*["']([^"']+)["']""")),
@@ -87,6 +95,71 @@ SKIP_DIRS = {".git", "node_modules", "dist", "build", ".yarn", "vendor", "stream
 MAX_FILE_BYTES = 2_000_000
 
 
+MANIFEST_NAMES = ("fxmanifest.lua", "__resource.lua")
+SCRIPT_ENTRY_RE = re.compile(
+    r"""\b(client|server|shared)_scripts?\b\s*(\{.*?\}|\(\s*(?:["'][^"']*["']\s*,?\s*)+\)|["'][^"']*["'])""",
+    re.DOTALL,
+)
+QUOTED_RE = re.compile(r"""["']([^"']+)["']""")
+
+
+def glob_to_regex(pattern: str) -> re.Pattern:
+    """Resource-manifest glob: `*` stays inside one folder, `**` crosses folders."""
+    out, i = [], 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out.append("(?:.*/)?"); i += 3
+        elif pattern.startswith("**", i):
+            out.append(".*"); i += 2
+        elif pattern[i] == "*":
+            out.append("[^/]*"); i += 1
+        elif pattern[i] == "?":
+            out.append("[^/]"); i += 1
+        else:
+            out.append(re.escape(pattern[i])); i += 1
+    return re.compile("".join(out) + r"\Z")
+
+
+def strip_lua_comments(text: str) -> str:
+    text = re.sub(r"--\[(=*)\[.*?\]\1\]", "", text, flags=re.DOTALL)
+    return "\n".join(line.split("--", 1)[0] for line in text.splitlines())
+
+
+def parse_manifest(text: str) -> dict[str, list[re.Pattern]]:
+    """Script globs per side; `@resource/...` entries belong to other resources."""
+    sides: dict[str, list[re.Pattern]] = {"client": [], "server": [], "shared": []}
+    for match in SCRIPT_ENTRY_RE.finditer(strip_lua_comments(text)):
+        for entry in QUOTED_RE.findall(match.group(2)):
+            if not entry.startswith("@"):
+                sides[match.group(1)].append(glob_to_regex(entry.lstrip("./")))
+    return sides
+
+
+def find_manifests(root: Path) -> dict[Path, dict[str, list[re.Pattern]]]:
+    manifests = {}
+    for name in MANIFEST_NAMES:
+        for path in root.rglob(name):
+            if any(part in SKIP_DIRS for part in path.relative_to(root).parts[:-1]):
+                continue
+            manifests.setdefault(path.parent, parse_manifest(path.read_text(encoding="utf-8", errors="replace")))
+    return manifests
+
+
+def file_side(path: Path, manifests: dict[Path, dict[str, list[re.Pattern]]]) -> str | None:
+    """client / server / shared / unlisted for a Lua file, or None without a manifest."""
+    owners = [d for d in manifests if d == path.parent or d in path.parents]
+    if not owners:
+        return None
+    resource = max(owners, key=lambda d: len(d.parts))
+    rel = path.relative_to(resource).as_posix()
+    hit = {side for side, globs in manifests[resource].items() if any(g.match(rel) for g in globs)}
+    if "shared" in hit or {"client", "server"} <= hit:
+        return "shared"
+    if hit:
+        return hit.pop()
+    return "unlisted"
+
+
 def iter_files(root: Path):
     for path in sorted(root.rglob("*")):
         if not path.is_file():
@@ -117,7 +190,7 @@ def unit_id(surface: str, rel: str, name: str, line: int) -> str:
     return f"{surface}-{digest[:10]}"
 
 
-def scan_text(text: str, rel: str, ext: str) -> list[dict]:
+def scan_text(text: str, rel: str, ext: str, side: str | None = None) -> list[dict]:
     units = []
     rules = LUA_RULES if ext in LUA_EXT else WEB_RULES
     include_builtin = ext in LUA_EXT
@@ -125,13 +198,16 @@ def scan_text(text: str, rel: str, ext: str) -> list[dict]:
         line = strip_comment(raw, ext)
         if not line.strip():
             continue
-        for surface, side, pattern in rules:
+        for surface, rule_side, pattern in rules:
             for match in pattern.finditer(line):
                 name = match.group(1) if match.groups() else ""
+                # NUI callbacks and browser sinks are client by definition; the rest run where the file is loaded.
+                use_manifest = side is not None and surface not in ("nui_callback", "xss")
                 units.append({
                     "unit_id": unit_id(surface, rel, name, lineno),
                     "surface": surface,
-                    "side": side,
+                    "side": side if use_manifest else rule_side,
+                    "side_from": "manifest" if use_manifest else "rule",
                     "name": name,
                     "file": rel,
                     "line": lineno,
@@ -144,7 +220,9 @@ def scan_text(text: str, rel: str, ext: str) -> list[dict]:
                 units.append({
                     "unit_id": unit_id("builtin_event", rel, name, lineno),
                     "surface": "builtin_event",
-                    "side": BUILTIN_EVENTS[name],
+                    "side": side or "server",
+                    "side_from": "manifest" if side else "rule",
+                    "games": BUILTIN_EVENTS[name],
                     "name": name,
                     "file": rel,
                     "line": lineno,
@@ -156,13 +234,15 @@ def scan_text(text: str, rel: str, ext: str) -> list[dict]:
 
 def build_ledger(root: Path) -> list[dict]:
     units: list[dict] = []
+    manifests = find_manifests(root)
     for path, ext in iter_files(root):
         rel = path.relative_to(root).as_posix()
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        units.extend(scan_text(text, rel, ext))
+        side = file_side(path, manifests) if ext in LUA_EXT else None
+        units.extend(scan_text(text, rel, ext, side))
     units.sort(key=lambda u: (u["surface"], u["file"], u["line"], u["name"]))
     return units
 
@@ -215,8 +295,74 @@ def selftest() -> int:
     if json.dumps(scan_text(SELFTEST_LUA, "core/server.lua", ".lua")) != json.dumps(lua):
         print("selftest FAIL: ledger is not deterministic")
         ok = False
+    ok = selftest_manifest() and ok
     print("b3sty audit ledger selftest passed." if ok else "b3sty audit ledger selftest FAILED.")
     return 0 if ok else 1
+
+
+SELFTEST_MANIFEST = """
+fx_version 'cerulean'
+shared_script 'shared/config.lua'
+client_scripts {
+    '@ox_lib/init.lua',
+    'client/*.lua',
+}
+server_scripts { 'server/**/*.lua' }
+-- client_script 'dead.lua'
+"""
+
+SELFTEST_FILES = {
+    "client/main.lua": 'RegisterNetEvent("res:client:refresh", function() end)\n'
+                       'RegisterNuiCallback("close", function(data, cb) cb({}) end)\n'
+                       'RegisterNUICallback("legacy", function(data, cb) cb({}) end)\n'
+                       'RegisterRawNuiCallback("raw", function(req, res) end)\n'
+                       'RegisterNuiCallbackType("oldest")\n'
+                       'AddEventHandler("__cfx_nui:oldest", function(data, cb) cb({}) end)\n',
+    "client/sub/nested.lua": 'RegisterNetEvent("res:client:nested", function() end)\n',
+    "server/deep/handler.lua": 'RegisterNetEvent("res:server:buy", function() end)\n'
+                               'AddEventHandler("explosionEvent", function(sender, ev) end)\n',
+    "shared/config.lua": 'RegisterNetEvent("res:shared:sync", function() end)\n',
+    "dead.lua": 'RegisterNetEvent("res:dead", function() end)\n',
+}
+
+
+def selftest_manifest() -> bool:
+    import tempfile
+    ok = True
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "res"
+        for rel, body in {"fxmanifest.lua": SELFTEST_MANIFEST, **SELFTEST_FILES}.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body, encoding="utf-8")
+        units = build_ledger(root)
+    by_name = {}
+    for unit in units:
+        by_name.setdefault(unit["name"], unit)
+    want_side = {
+        "res:client:refresh": "client",   # net event in a client script is a client handler
+        "res:client:nested": "unlisted",  # `client/*.lua` does not reach into subfolders
+        "res:server:buy": "server",       # `server/**/*.lua` does
+        "res:shared:sync": "shared",
+        "res:dead": "unlisted",           # only a commented-out manifest line names it
+        "explosionEvent": "server",
+    }
+    for name, side in want_side.items():
+        got = by_name.get(name, {}).get("side")
+        if got != side:
+            print(f"selftest FAIL: {name} side {got!r} != {side!r}")
+            ok = False
+    if by_name.get("res:client:refresh", {}).get("side_from") != "manifest":
+        print("selftest FAIL: side_from should be manifest")
+        ok = False
+    nui = sorted(u["name"] for u in units if u["surface"] == "nui_callback")
+    if nui != ["close", "legacy", "oldest", "oldest", "raw"]:
+        print(f"selftest FAIL: NUI callback forms {nui}")
+        ok = False
+    if by_name.get("explosionEvent", {}).get("games") != "both":
+        print("selftest FAIL: builtin event lost its game tag")
+        ok = False
+    return ok
 
 
 def main() -> int:

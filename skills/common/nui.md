@@ -59,6 +59,7 @@ Bridge Overview, Manifest, Lua To Browser, Browser To Lua, Focus And Input, Mess
       cb({ ok = true })
   end)
   ```
+- NUI callback strict mode (manifest `nui_callback_strict_mode`) lets only the registering resource's own NUI call its callbacks. It is **on by default on FiveM for GTAV Enhanced** and off on Legacy (`nui_callback_strict_mode 'true'` opts in). A blocked call still resolves the `fetch`, with `response.ok == false` and an empty body so `response.json()` throws: HTTP 403 and nothing in the console on Enhanced (check the Network tab in the NUI dev tools), HTTP 404 plus a console line on Legacy. A UI that calls another resource's callback (an inventory UI calling a shop's) breaks there: move the shared logic into an export of the provider and register a proxy callback in the consumer instead of opting out ([NUI callbacks](https://docs.fivem.net/docs/scripting-manual/nui-development/nui-callbacks/), checked 2026-11-30).
 - `cb` resolves that `fetch`: call it exactly once per request, always with an explicit object (`cb({ ok = true })`) even when there is nothing to return, so the promise resolves cleanly. Forgetting it times the request out and rejects the `fetch` with an error (wrap `fetch` in try/catch in the bridge helper); calling it twice is undefined.
 
 ## Focus And Input

@@ -106,9 +106,11 @@ RegisterNetEvent("shop:server:buy", function(payload)
     -- one error (nil price, framework throw, rejected .await) would otherwise lock this player
     -- out of buying until reconnect.
     if Controller.InFlight[source] then return end
-    Controller.InFlight[source] = true
+    local lock = {}
+    Controller.InFlight[source] = lock
     local okRun, err = pcall(Controller.Purchase, Controller, player, entry, itemName, amount)  -- or PurchaseSql
-    Controller.InFlight[source] = nil
+    -- release only our own lock: after a yield this ID may already belong to another player (Enhanced)
+    if Controller.InFlight[source] == lock then Controller.InFlight[source] = nil end
     if not okRun then
         print(("shop:server:buy failed for %s: %s"):format(source, err))
     end
@@ -125,7 +127,7 @@ end)
 
 - An oxmysql `MySQL.transaction` rolls back only on an SQL error ([oxmysql transaction](https://overextended.dev/docs/oxmysql/Functions/transaction)): a conditional `UPDATE ... AND money >= ?` matching 0 rows still commits the rest and returns `true`. Gate the grant on the debit affecting exactly 1 row inside the same transaction, as variant (b) does (see `skills/common/database.md` -> Query Safety). `?` placeholders are mandatory; see Database And Persistence.
 - Never debit in SQL and again in a RAM-cached framework: a drop-time or autosave write of stale RAM overwrites the committed debit (and a framework that saves inventory from RAM can overwrite or double-apply the SQL grant). Use variant (a) whenever the framework caches money/inventory in RAM; see `memory/common/cfx-patterns.md` -> Player Persistence Pattern.
-- Every `.await` yields: the player may have dropped by the time it resumes, so re-validate anything keyed by `source` (`DoesPlayerExist(source)`, or the framework's `GetPlayer(source)`). Server IDs are reused only after the 16-bit ID counter wraps, so a stale ID hitting a *different* player inside one yield is practically impossible; the real reuse risk is a per-`source` table never cleared on `playerDropped` on a long-running server. For valuable mutations, key post-yield work by the pre-yield identifier (compared against the current one), not the source number. See `skills/common/runtime.md` -> The `source` Variable.
+- Every `.await` yields, and the player may drop before it resumes. On FiveM for GTAV Enhanced the next player to connect can get that same ID at once, so `source` after the yield may be a **different player** (on Legacy reuse needs the 16-bit counter to wrap - write for Enhanced everywhere). `DoesPlayerExist(source)` or `GetPlayer(source)` after the yield proves only that someone holds the ID. Capture the identifier or framework character ID before the yield, compare it after, and grant to that captured character (variant (b) writes by `player.identifier`); a daily reward claimed by A who drops mid-query must land on A's character and never on B who inherited the ID. A per-`source` table never cleared on `playerDropped` is the same bug on any platform. See `skills/common/runtime.md` -> The `source` Variable.
 - The locked section runs inside `pcall` so the in-flight lock is always released; `pcall` is yield-safe in CFX Lua 5.4, so `.await` inside it works.
 
 Related: Atomic State Changes And Replay Protection below, ACE Permissions And Admin Authority above, and economy-specific dupe notes in `skills/common/networking.md` -> Creating Networked Entities (loot/pickup ownership).
