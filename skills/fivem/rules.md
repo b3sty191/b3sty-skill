@@ -40,6 +40,17 @@ For FiveM-only resources, or when a shared resource needs GTA V-specific behavio
 - The server owns money, inventory, jobs, permissions, ownership, rewards, cooldowns, and saved state.
 - State bags are acceptable for visual state, but server-side validation remains required.
 
+## FiveM For GTAV Enhanced
+
+Check these before shipping or porting a resource to Enhanced ([Legacy vs Enhanced](https://docs.fivem.net/docs/developers/legacy-vs-enhanced/), checked 2026-11-30):
+
+- Player IDs are released on disconnect and can go to the next player at once: after any yield, `source` may be someone else (`skills/common/runtime.md` -> The `source` Variable).
+- NUI callback strict mode is on by default: another resource's NUI can no longer call your callbacks (`skills/common/nui.md`).
+- A `stream_enhanced/` folder replaces the whole `stream/` folder (`skills/common/streaming.md`).
+- OneSync big mode is the only mode, so player connect/disconnect events reach a client only for players in its range. State bag callbacks fire only while the entity exists, and values replicate only when explicitly set.
+- Entity lockdown gains a `full` mode that also blocks client-created dummy objects.
+- Not yet on Enhanced or changed: Asset Escrow is not implemented, KVP files must be migrated (`citizenfx/kvdb-migrator`), Mono is replaced by .NET 10, resources can no longer be builders, and Mumble voice is deprecated.
+
 ## Compatibility Checks
 
 Before moving FiveM code into a shared file, check native availability and parameter behavior, entity type behavior, animation/control names, weapon/ammo semantics, framework assumptions, and UI/NUI assumptions.

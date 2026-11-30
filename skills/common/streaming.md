@@ -6,6 +6,7 @@ Use this file when a resource ships game assets (models, textures, anim dicts, m
 
 - Files in a `stream/` folder at the resource root are packaged and streamed to clients automatically — no manifest entry per asset, no `files { }` entry.
 - Subfolders inside `stream/` are allowed and purely organizational; the engine walks the whole tree.
+- FiveM for GTAV Enhanced: when a `stream_enhanced/` folder exists, Enhanced loads it **instead of** the whole `stream/` folder, so every asset Enhanced needs must be in it, not only the Gen9 replacements. Without it, Enhanced still uses `stream/`, which is deprecated there. A resource serving both keeps Gen8 assets in `stream/` and Gen9 assets in `stream_enhanced/` (fivem-docs Legacy vs Enhanced, checked 2026-11-30).
 - This ships drawable/model assets — for FiveM `.ydr`, `.yft`, `.ytd`, `.ydd`, and map `.ymap`/`.ytyp`. RedM asset types differ; verify RDR3 formats before packaging.
 - A resource that replaces or adds map data marks itself `this_is_a_map` in the manifest so the map store reloads when it starts.
 
@@ -68,6 +69,7 @@ Use this file when a resource ships game assets (models, textures, anim dicts, m
 ## Review Questions
 
 - Are `stream/` assets actually used, or is dead weight shipping to every client?
+- If the resource has `stream_enhanced/`, does it hold everything Enhanced needs, since `stream/` is then ignored there?
 - Does every `data_file` meta also appear in `files { }` so clients download it?
 - Is each runtime request bounded by a timeout, with the hash validated before requesting?
 - Is every requested model/dict released, and every created entity deleted on stop and player drop?
