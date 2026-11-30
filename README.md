@@ -47,7 +47,7 @@ Fix this error: attempt to index a nil value (local 'xPlayer')
 | `memory/` | learned facts with date and game build (native bugs, errors, patterns) |
 | `references/` | generated native dumps, `server.cfg.example`, the audit findings schema |
 | `scripts/` | package validators and the audit ledger/findings checkers |
-| `evals/` | planted-bug resources and a scorer that measure the auditor's recall |
+| `evals/` | known-bug resources, the answer key, a blind-run builder and a scorer that measure the auditor |
 
 ## Updating
 
@@ -67,12 +67,14 @@ python scripts/validate_b3sty_skill.py
 python scripts/check_lua_examples.py
 python scripts/b3sty_audit_ledger.py --selftest
 python scripts/validate_audit_findings.py --selftest
+python evals/score.py --selftest
+python evals/prepare_blind_run.py --out "$(mktemp -d)/blind"
 python <skill-creator>/scripts/quick_validate.py .
 ```
 
 `<skill-creator>` is your local skill-creator install (Codex on Windows: `%USERPROFILE%\.codex\skills\.system\skill-creator`).
 
-To measure review quality, audit an eval case in review mode and score the findings: `python3 evals/score.py --expectations evals/EXPECTATIONS.json --case fivem_shop --findings <out>/findings.json`. See `evals/README.md`.
+To measure review quality, build a blind workspace (`python3 evals/prepare_blind_run.py --case fivem_shop --out /tmp/b3sty-blind`), audit the case there in review mode, then score the findings from the repo: `python3 evals/score.py --expectations evals/EXPECTATIONS.json --case fivem_shop --findings /tmp/b3sty-blind/results/fivem_shop/findings.json`. Never benchmark an installed copy: it ships the answer key. See `evals/README.md`.
 
 ## License
 

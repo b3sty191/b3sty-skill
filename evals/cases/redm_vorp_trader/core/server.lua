@@ -35,7 +35,8 @@ RegisterNetEvent("vorp_trader:server:buyBait", function(bait, count)
     count = tonumber(count)
     if not unit or not count or count < 1 or count > 10 or count ~= math.floor(count) then return end
     if buying[_source] then return end
-    buying[_source] = true
+    local lock = {}
+    buying[_source] = lock
 
     local user = Core.getUser(_source)
     local character = user and user.getUsedCharacter
@@ -48,7 +49,7 @@ RegisterNetEvent("vorp_trader:server:buyBait", function(bait, count)
         end
     end
 
-    buying[_source] = nil
+    if buying[_source] == lock then buying[_source] = nil end
 end)
 
 RegisterNetEvent("vorp_trader:server:sellPelts", function(pelt, quality, count)
