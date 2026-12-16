@@ -84,6 +84,7 @@ Use when diagnosing RedM/FiveM resource failures, crashes, bad state, native beh
   - Match the tool to the hitch. "server thread hitch warning" means the 50 ms server tick ran late - slow scripts, synchronous loops, heavy handlers; profile the server. A network thread hitch is the network/send loop falling behind - check event and state bag volume with `netEventLog`, and host load; raising an unrelated `Wait` fixes neither.
   - txAdmin's performance chart shows server tick-time trends over hours - use it to catch slow leaks and load-correlated stalls that a live snapshot misses.
 - Measure once before changing anything and once after, one class of change at a time; an optimization that does not move the number gets reverted. Label every figure as measured or estimated - an estimate must never read like a profiler number.
+- Compare two versions of pure server Lua with a best-of-N `os.nanotime` micro-benchmark that also reports `collectgarbage("count")` growth (recipe: `modes/perf.md`, step 1); treat a gap under ~20% as noise.
 - Look for `Wait(0)` loops, repeated natives, table scans, repeated config requires, N+1 SQL and spammy NUI messages.
 - Increase waits based on distance/active state before adding complex caches, and cache only values expensive or hot enough to justify ownership and cleanup.
 - Check `skills/common/security-performance.md` before performance changes in events, callbacks, sync, DB writes or loops.

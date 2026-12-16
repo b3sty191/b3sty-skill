@@ -73,7 +73,7 @@ Track common errors and fixes here.
 
 - Error: `attempt to compare two table values` from `a <= b` on objects that compared fine on an older artifact.
 - Context: server-side CfxLua comparing objects (version wrappers, sortable records) whose metatable has `__lt` but no `__le`.
-- Cause: from artifact 37850 the server Lua drops the Lua 5.3 compatibility option (only math-library compat remains), so `a <= b` is no longer emulated as `not (b < a)`.
+- Cause: from server artifact ≈37346 (2026-09-30) the server Lua drops the Lua 5.3 compatibility option (only math-library compat remains), so `a <= b` is no longer emulated as `not (b < a)`. Older artifacts still had the fallback; stock `lua5.4` builds keep it too, so local tests pass.
 - Fix: define `__le` next to `__lt`.
   ```lua
   local mt = {}
@@ -82,7 +82,21 @@ Track common errors and fixes here.
   ```
 - Prevention: every metatable with `__lt` also gets `__le`; math compat still exists, only the comparison metamethods changed.
 - Date: 2026-10-28
-- Game build: n/a (server artifact 37850 and later)
+- Game build: n/a (server artifact ≈37346 and later)
+
+## `table.create` Called With One Argument
+
+- Error: `bad argument #2 to 'create' (number expected, got no value)` the first time the code runs.
+- Context: pre-sizing a list with CfxLua's `table.create(n)`.
+- Cause: CfxLua's `table.create(narr, nhash)` (alias `table.new`) requires both sizes as integers >= 0; there is no one-argument form.
+- Fix:
+  ```lua
+  local list = table.create(count, 0)   -- array part only
+  local byName = table.create(0, count) -- hash part only
+  ```
+- Prevention: always pass both sizes; `table.create`, `table.wipe` and `table.clone` exist only in CfxLua (`skills/common/style.md` -> CfxLua Syntax), never in standalone Lua tooling.
+- Date: 2026-12-16
+- Game build: n/a (CfxLua runtime, build-independent)
 
 ## Native Component Crashes The txAdmin Host At Boot
 

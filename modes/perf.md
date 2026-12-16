@@ -14,6 +14,27 @@ Lower CPU time and network traffic without changing gameplay or weakening server
 
 Ask for (or use the provided) numbers: client `resmon` idle and during the slow action, `netEventLog` for a network complaint, the server profiler or hitch warnings for a server-side one. If nothing can be measured, continue - but label every figure in the report an estimate.
 
+- Server: `profiler record 500` (frames; 25 s at the 50 ms tick), then `profiler view`; `profiler saveJSON <file>` keeps the trace.
+- Two versions of pure server Lua: time each in a test resource, best of N runs, and compare allocation too - FXServer runs the GC in generational mode, so allocated KB comes back later as collection pauses (`skills/common/runtime.md` -> Threads And Waits). The GC is stopped while timing, so time excludes collection:
+
+```lua
+local function bench(fn, runs)
+    local bestNs, kb = math.huge, 0
+    for _ = 1, runs do
+        collectgarbage("collect")
+        collectgarbage("stop")
+        local before = collectgarbage("count")
+        local t0 = os.nanotime()
+        fn()
+        local ns = os.nanotime() - t0
+        kb = collectgarbage("count") - before
+        collectgarbage("restart")
+        if ns < bestNs then bestNs = ns end
+    end
+    print(("best %.3f ms, %.1f KB allocated"):format(bestNs / 1e6, kb))
+end
+```
+
 ## 2. Find Candidates
 
 ```bash
@@ -38,7 +59,7 @@ Record per hit: side, loop or one-shot, how often it runs, payload shape, recipi
 - Search the whole resource and its dependents before removing or renaming an event, export, or state key.
 - Keep money, item, permission, ownership, routing-bucket, NUI, and framework behavior unchanged unless asked; if a fix must change behavior, say so.
 - Keep every server check (`source`, amount, ownership, distance, bucket, cooldown) after the change.
-- Change one class of problem at a time, so each can be measured.
+- Change one class of problem at a time, so each can be measured - under every load shape the resource sees (idle, crowded, bursts): a change that wins on one can lose several-fold on another.
 
 ## 5. Report
 

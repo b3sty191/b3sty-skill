@@ -64,9 +64,10 @@ Four passes: lowercase; literal `0x` → `n_0x` (only hash-only names); every `_
 | --- | --- |
 | `Ped`, `Vehicle`, `Entity`, `Object`, `Player`, `Cam`, `Blip`, `Pickup`, `FireId`, `Interior`, `ScrHandle` | integer handle |
 | `Hash` | integer hash — see Hashes |
-| `int` | integer number |
+| `int` | integer-subtype number — see InvokeNative Pitfalls |
 | `float` | float number — see InvokeNative Pitfalls |
 | `BOOL` | non-zero integer (usually `1`) or `false`, from named natives and bare `Citizen.InvokeNative` alike; `1`/`0` only with `Citizen.ResultAsInteger()` |
+| `void` | `false`, or the sentinel `2146290430` when a server handler reports success (`SetPlayerRoutingBucket`, `SetStateBagValue`) — never branch on it |
 | `char*` (param) | Lua string |
 | `char*` (return) | Lua string or `nil` — guard before use |
 | `float x, float y, float z` | three separate numbers |
@@ -85,6 +86,10 @@ Four passes: lowercase; literal `0x` → `n_0x` (only hash-only names); every `_
 - `vector3(x, y, z)`; `vector2`, `vector4`, `quat` also exist. A `Vector3` param takes one vector3, a `float x, float y, float z` signature three numbers — read the signature, do not guess.
 - Coordinate returns like `GetEntityCoords` are real `vector3`s; use `.x/.y/.z` directly.
 - `#(a - b)` is the distance; per `skills/common/native-rules.md`, prefer cheap early-outs before exact distance work in hot paths.
+- Components are float32: `vector3(0.1, 0, 0).x == 0.1` is false. Compare computed positions with a tolerance (`#(a - b) < 0.01`), never `==` against a Lua number.
+- Vector `==` and table keys work by value after float32 rounding (`vector3(1, 2, 3) == vector3(1, 2, 3.0000001)` is true); a NaN component used as a key errors `vector index has NaN component`.
+- Vectors are immutable: `v.x = 5.0` errors `attempt to mutate a vector value`; build a new one (`vector3(v.x + 1.0, v.y, v.z)`).
+- Arithmetic is component-wise (`a * b` is not a dot product); `<` between vectors errors; vector `%` keeps the dividend's sign (`vector3(-7.5, 0, 0) % 2` gives `-1.5`, scalar `-7.5 % 2` gives `0.5`).
 
 ## Named Native Calls And Out Params
 
@@ -120,8 +125,10 @@ local found, groundZ = Citizen.InvokeNative(0xC906A7DAB05C8D2B --[[GET_GROUND_Z_
 
 - **BOOL results are `1`/`false`, never `true`, and `0` is truthy in Lua.** A bare InvokeNative or named BOOL is `1`/`false` and safe in `if`; under `Citizen.ResultAsInteger()` it is `1`/`0`, so compare `~= 0` (or `== 1`). Never compare any BOOL `== true`.
 - **Float params must be float-subtype numbers, named and hash calls alike.** The invoker marshals by Lua value, not signature: `1` marshals as an integer and corrupts a float argument, so `SetEntityHeading(ped, 90)` is as broken as the hash call. Write `1.0`, coerce with `+ 0.0` (check `math.type(v) == "float"`).
+- **`int`, `Hash` and handle params must be integer-subtype numbers.** A float reaches an integer param as its float32 bit pattern (`5.0` arrives as `1084227584`), so `SetPlayerRoutingBucket(src, bucket / 2)` breaks. A string is passed as a pointer, never parsed (only a named native's `Hash` param hashes a name string): `tonumber` string IDs such as `GetPlayers()` entries first, and turn computed values into integers with `math.tointeger(v)` (nil when not integral) or `math.floor(v)`.
 - **Pass the documented default explicitly** (`0`, `0.0`, `false`), never `nil`, for "optional" params: `nil` silently marshals as a raw 0 (reads as 0/0.0/false/NULL), hiding intent and masking a missing or misspelled variable.
 - **String returns can be `nil`;** guard before concatenation or `joaat`.
+- **`TriggerEvent` returns `2146290430` when no handler called `CancelEvent()`, `false` when one did;** test it with `if`, never against `true`.
 - **Argument count must match the signature exactly.** Extra or missing args silently corrupt the call; recount against the doc entry when a hash call misbehaves.
 - **An unregistered native, and every argument past a native's known parameter count, mangles 64-bit integers.** The invoker overwrites the upper 32 bits of each non-zero, non-pointer integer argument with a fixed DEADBEEF marker, so only the low 32 bits survive. Pass large values as strings or split them into two 32-bit args (verified: `ScriptInvoker.cpp`, FXServer 35945).
 - Prefer the named global when it exists: it self-documents and handles out-params and Hash-name strings. It still does not coerce floats (`90.0`, `v + 0.0` required) and its BOOL returns are still `1`/`false`.
@@ -155,7 +162,7 @@ Many RDR3 natives pack args or results into one struct pointer instead of discre
 - Most game natives here are client-only; the server runs CFX runtime natives plus a limited OneSync subset of game natives (entity getters/setters, player state).
 - CFX natives (`RegisterCommand`, `GetResourceState`, state bag APIs, `GetGameBuildNumber`, ...) are not in the generated files; verify them against the CFX namespace at `docs.fivem.net/natives`.
 - When a RedM entry names an `apiset`, respect it — a client-apiset native does nothing useful on the server.
-- `IsDuplicityVersion()` returns `true` on the server; use it in shared scripts that branch by side.
+- `IsDuplicityVersion()` returns `1` on the server and `false` on the client: branch with `if IsDuplicityVersion() then`, never `== true` (always false).
 - Server-side game natives can differ from their client versions; known cases in `memory/`: RedM server `GetEntityHealth` returning `0`, server `GetVehiclePedIsIn` returning the last vehicle, `GetEntityModel` returning `0` during `entityCreating`. Check the matching `memory/*/native-bugs.md` before building server logic on a native read.
 
 ## Game Builds
@@ -185,4 +192,4 @@ Many RDR3 natives pack args or results into one struct pointer instead of discre
 
 ## Verification Loop
 
-Before finishing native-heavy work: name/hash/param order/return type match the doc entry for the **target game**; the call runs on the right side and the running build meets the native's minimum; `memory/common/native-bugs.md` and the game-specific `memory/` file were checked; marshalling follows the pitfalls above (float subtype, no BOOL `== true`, `Citizen.ResultAsInteger()` on ints that can be 0, `Citizen.ReturnResultAnyway()` with pointer markers, right `Citizen.ResultAs*`, struct buffer matching the layout); the effect was observed in game (or the closest repro) with no console errors; new quirks, refuted entries, or build-specific behavior were recorded in the right `memory/` namespace with date and game build.
+Before finishing native-heavy work: name/hash/param order/return type match the doc entry for the **target game**; the call runs on the right side and the running build meets the native's minimum; `memory/common/native-bugs.md` and the game-specific `memory/` file were checked; marshalling follows the pitfalls above (float subtype for floats, integer subtype for ints/hashes/handles, no BOOL `== true`, `Citizen.ResultAsInteger()` on ints that can be 0, `Citizen.ReturnResultAnyway()` with pointer markers, right `Citizen.ResultAs*`, struct buffer matching the layout); the effect was observed in game (or the closest repro) with no console errors; new quirks, refuted entries, or build-specific behavior were recorded in the right `memory/` namespace with date and game build.

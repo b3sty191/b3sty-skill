@@ -29,6 +29,8 @@ is the answer key, and the validator fails if a fixture says "PLANTED".
   menus, spawning and callbacks, plus 2 decoys.
 - `fivem_daily_reward` (FiveM, ESX + oxmysql) - 2 defects in a reward claim
   across database awaits, plus 1 decoy.
+- `fivem_admin_tools` (FiveM, ESX + KVP) - 4 defects in staff commands, event
+  exposure, JSON input and credit amounts, plus 3 decoys.
 
 What each defect is lives only in `EXPECTATIONS.json`.
 

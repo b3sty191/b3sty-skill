@@ -7,6 +7,7 @@ Policy layer for native calls. Mechanics — doc entry to Lua call, name convers
 - Verify native hashes and parameter order before use.
 - Wrap repeated native calls in named functions; keep one-off calls next to the behavior they control unless a wrapper improves clarity.
 - Add LuaDoc `---@param` annotations to helpers with important inputs, especially native wrappers.
+- Match each argument's Lua subtype to the doc type: `1.0` for floats, integers for `int`/`Hash`/handles (no `/` results, no string IDs), and test BOOL returns with `if`, never `== true` (`skills/common/native-usage.md` -> InvokeNative Pitfalls).
 - Follow `skills/common/native-usage.md` for hash calls, out-pointer params, RDR3 struct arguments, and low-confidence doc entries.
 
 ## Native References

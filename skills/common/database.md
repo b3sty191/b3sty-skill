@@ -40,7 +40,7 @@ MySQL.insert.await("INSERT INTO logs (item) VALUES (?)", { item })
 
 - Wrap multi-step valuable writes in one transaction, but `MySQL.transaction` rolls back only when a statement throws ([oxmysql transaction](https://overextended.dev/docs/oxmysql/Functions/transaction)). A conditional `UPDATE ... WHERE money >= ?` matching 0 rows is no error: the rest still commits and the call returns `true`. To let a conditional statement gate the grant, either:
   - run the debit alone with `MySQL.update.await`, grant only if it changed exactly 1 row, refund by compensating update if the grant fails (wrap the grant in `pcall`; `.await` raises on SQL error); or
-  - use `MySQL.startTransaction` (oxmysql marks it experimental), where returning `false` rolls back:
+  - use `MySQL.startTransaction` (require oxmysql >= 2.14.2: older releases marked it experimental, did not await the commit and could misplace padded parameters), where returning `false` or throwing rolls back; it times out after 30 s:
     ```lua
     local committed = MySQL.startTransaction(function(query)
         local res = query('UPDATE characters SET money = money - ? WHERE owner = ? AND money >= ?', { cost, owner, cost })
@@ -55,15 +55,18 @@ MySQL.insert.await("INSERT INTO logs (item) VALUES (?)", { item })
 - Narrowest function wins: `MySQL.scalar.await` (one column of one row), `MySQL.single.await` (one row), `MySQL.query.await` (many rows), `MySQL.insert.await` (insert ID), `MySQL.update.await` (affected rows), `MySQL.prepare.await` (repeated queries, multiple parameter sets).
 - Prefer `.await` where it keeps server flow clearer, callback style where the project already uses it. No legacy aliases in new code unless maintaining a mysql-async compatibility layer.
 - Handle `nil`/empty results and zero affected rows explicitly, and know how errors surface:
-  - `MySQL.*.await` raises a Lua error on SQL failure (except `MySQL.transaction.await`, which returns `false`). `pcall` it wherever a lock, in-flight flag or dirty flag must be restored afterwards.
+  - `MySQL.*.await` raises a Lua error on SQL failure (except `MySQL.transaction.await`, which returns `false`). `pcall` it wherever a lock, in-flight flag or dirty flag must be restored afterwards, then re-raise or log per `skills/common/security-performance.md` -> Callback Safety.
   - Callback queries never call back on error unless the manifest declares `mysql_option 'return_callback_errors'`, which makes it receive `(nil, err)` - except `MySQL.transaction`, whose callback always runs and gets `false` on an SQL error.
+- Positional parameters: a Lua `nil` inside the array makes msgpack send a map, and trailing `nil`s vanish; only oxmysql >= 2.14.2 pads the gaps at the right index. Keep one value per `?` and avoid `nil` holes.
+- `MySQL.prepare` with several parameter sets takes an array of positional arrays (`{ { a, b }, { c, d } }`); keyed rows (`{ name = a }`) silently insert nothing.
+- `TINYINT(1)` and `BIT(1)` columns come back as booleans, not `1`/`0`. A multi-row `INSERT` returns only the first insert ID.
 
 ## Transactions And Atomic Writes
 
 - Transaction for multi-query valuable state changes: transfers, purchases, crafting, inventories, ownership changes, claim rewards.
 - `false` is a rejected mutation: apply no in-memory success state. `true` does not mean every conditional statement matched a row (see Query Safety).
 - Prefer one conditional update over check-then-update when one row can enforce the rule. For money and inventory, never read a balance, yield, then write a new balance without a lock, transaction or conditional update.
-- `INSERT ... ON DUPLICATE KEY UPDATE` plus a unique constraint only where this resource owns row creation: on a save path ODKU recreates rows deleted while the owner was online and can collide with other unique keys. Save existing rows with a plain `UPDATE` (see Performance).
+- `INSERT ... ON DUPLICATE KEY UPDATE` plus a unique constraint only where this resource owns row creation: on a save path ODKU recreates rows deleted while the owner was online, can collide with other unique keys, and burns an auto-increment ID on every save. Save existing rows with a plain `UPDATE`, and `INSERT` only when it affected 0 rows (see Performance).
 - Never `REPLACE INTO` for normal upserts: it deletes and reinserts the row.
 - Request IDs, claim IDs or in-flight markers when client retries could grant twice.
 
