@@ -6,10 +6,12 @@ Use when a RedM/FiveM resource sends events, syncs state or ships data between c
 
 - A net event costs roughly `(name + packed args) x sends per second x recipients`, plus handler CPU on every receiver; the name rides along on every send.
 - A tiny payload is still Critical from a per-frame loop: one client at `Wait(0)` sends dozens of events a second, hits the `netEvent` limit, and a hundred clients make that thousands for the server to handle.
-- `Wait(0)` is "next frame", not a fixed rate - label any events-per-second figure not taken from `netEventLog` or a profiler as an estimate.
+- `Wait(0)` is not a fixed rate (`skills/common/runtime.md` -> Threads And Waits) - label any events-per-second figure not taken from `netEventLog` or a profiler as an estimate.
 - A resource can sit at `0.00ms` in `resmon` and still flood the network, or send nothing and burn CPU - check both before calling it optimized.
 
 ## OneSync Send Cadence
+
+Numbers below are from the open-source (Legacy) server. Cfx.re documents that the Enhanced server replaces `sv_useAccurateSends` with `sv_syncTickRate` (default 60, range 1-120); its server is partly closed source, so do not apply the Legacy pass timing there.
 
 - Per-entity send delay: 50 ms, 150 ms while the entity is outside that client's view frustum, 250 ms past 250 m, 500 ms past 500 m, divided by 4 within 35 m; players and occupied vehicles stay at 50 ms (so ~12 ms within 35 m). Compiled constants - no convar or script changes them. (verified: ServerGameState.cpp, FXServer 35945)
 - One OneSync pass runs every 24 ms (48 ms with `sv_useAccurateSends 0`) and each delay rounds up to whole passes, so a 12 ms delay really sends every 24 ms. Clients send their own state about 61 Hz (measured) - a faster pass carries no newer data.
@@ -80,7 +82,10 @@ The expensive mistake is fetching the same full data again and again.
 
 ## State Bags
 
-- Server writes replicate; client writes stay local unless set with `state:set(key, value, true)`, and strict mode (`setr sv_stateBagStrictMode true`) blocks client writes entirely.
+- Server writes replicate; client writes stay local unless set with `state:set(key, value, true)`, and strict mode (`setr sv_stateBagStrictMode true`) makes the server ignore every client bag write. Without it a client may replicate writes to its own `player:` bag and to the bag of any entity it currently owns - and ownership can be requested while `sv_filterRequestControl` is `0`, the default (`skills/common/networking.md` -> Entity Ownership).
+- `AddStateBagChangeHandler` cannot veto a write, and while it runs the bag still holds the old value (the new one is the handler's `value` argument). To refuse a client write, write the server's value back - skipping when they already match, so your own write does not loop - or run strict mode.
+- Every `Entity(e).state` / `Player(src).state` expression allocates a table, a metatable and two closures (`Entity` also makes two native calls) before any read or write: hoist `local st = Entity(e).state` out of loops.
+- A write packs the value and calls a native even when nothing changed (identical bytes are only not replicated), so compare with your last written value and skip unchanged writes. Writing `nil` deletes the key.
 - Bags are shallow: `Entity(x).state.data.field = v` does not replicate - reassign the whole value or use a flat key such as `state['data:field']`.
 - Each read returns a fresh copy: read a large value once per tick into a local, and keep large blobs out of bags (use a latent event).
 - React with `AddStateBagChangeHandler` instead of polling a bag in a loop.
@@ -92,5 +97,5 @@ The expensive mistake is fetching the same full data again and again.
 - Is the full dataset fetched more than once per cache lifetime?
 - Are payloads trimmed to what the receiver reads, with no extra `json.encode`?
 - Are multi-KB transfers latent, and small gameplay events not latent?
-- Are state bag values small, flat, and written by the server?
+- Are state bag values small, flat, and written by the server, with bag proxies hoisted out of loops and unchanged writes skipped?
 - Was the change measured with `netEventLog` before and after, or labeled as an estimate?

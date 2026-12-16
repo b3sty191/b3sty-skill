@@ -1,5 +1,56 @@
 # Changelog
 
+## 2026-12-16 - Five wrong rules fixed, an admin example that let anyone give items, CfxLua facts checked at source
+
+### What this update helps with
+
+**The `/giveitem` example was exploitable.** It registered the command with `restricted = false` and then checked `IsPlayerAceAllowed(source, "command.giveitem")`. An unrestricted command also grants `builtin.everyone command.giveitem allow`, and every player inherits `builtin.everyone`, so the check passed for everyone. The example now registers the command restricted, parses arguments as digits only, and `SKILL.md` states the rule in Core Defaults (`skills/common/give-value-hardening.md`).
+
+**Four more rules that produced wrong code**, each checked against the FXServer source:
+- `AddEventHandler` is not a server-only guarantee: once the resource calls `RegisterNetEvent` for that name anywhere, clients can trigger it (`security-performance.md`).
+- `json.decode` returns `nil, pos, msg` on bad input and does not throw, so `pcall` alone let `nil` through. Check the argument is a string and reject a `nil` result.
+- `IsDuplicityVersion()` returns `1`, not `true`, like every BOOL native. `TriggerEvent` returns `2146290430` when no handler cancelled and `false` when one did (`networking.md`, `native-usage.md`).
+- On the server, `Wait(0)` resumes on the next 50 ms tick, not the next frame. The server main thread ticks at 20 Hz (`runtime.md`).
+
+**Stale facts:**
+- The default FiveM build is 3889 on current artifacts, not 3258.
+- `MySQL.startTransaction` is not experimental since oxmysql 2.14.2.
+- The `__le` fallback disappeared around artifact 37346, not 37850.
+
+**Numbers and money.** Integers from clients must pass `math.type(x) == "integer"`. The old `tonumber` plus `% 1` check accepted `"0x10"`, `" 10 "` and `5.0`. Money stays in integer cents, and a split is done by computing one share and subtracting it. Integer, hash and handle native parameters need integer-subtype numbers: a float arrives as its float32 bit pattern, so `5.0` becomes `1084227584`.
+
+**Value flows that survive framework quirks.** The purchase template compares balance and item count before and after, because ESX and VORP `removeMoney`/`addItem` return nothing. It refunds when the grant does not land. Other new rules:
+- An error from a caller-supplied callback during a batch rolls the batch back and is re-raised unchanged. Swallow-and-log is only for isolation boundaries such as one player's turn in an autosave loop (`security-performance.md` -> Callback Safety).
+- Four save/load ordering rules behind past inventory dupes.
+- Callback key separators, and `promise.state` being numeric.
+- `ExecuteCommand` string building, and why a blanket deny on `builtin.everyone` also locks out admins.
+
+**What the wire does to your data:**
+- msgpack turns a holed array into a map, so never use `#` or `ipairs` on client tables.
+- Client tables can carry metatables (function references): reject them before indexing.
+- lua-rapidjson writes NaN and Inf as invalid JSON and cuts floats to 14 decimals.
+- oxmysql: a `nil` inside positional parameters, batch `prepare` taking an array of arrays, `TINYINT(1)` coming back as a boolean, and multi-row inserts returning only the first id.
+
+**CfxLua and server cost:**
+- A table of CfxLua extensions with exact arity. `table.create(n)` without the second argument errors, so write `table.create(n, 0)`. Also covered: `?.` limits, `defer`, and what `debug` and `load` keep in the sandbox.
+- Strict `table.sort` comparators.
+- Vector precision and equality.
+- Table slots cost 32 bytes (twice stock Lua). `vector3` values are stored inline. Tables never shrink. Building a string with `..` in a loop is quadratic.
+- One export call packs and unpacks msgpack both ways and starts a coroutine.
+- `Entity(e).state` builds a new proxy on every access.
+- `GetPlayers()` returns strings.
+- A per-recipient `TriggerClientEvent` loop packs K times. Pack once instead (`msgpack.pack_args` + `TriggerClientEventInternal`, or `lib.triggerClientEvent`).
+- All sleeping threads and timeouts sit in one list scanned every tick. `ClearTimeout` only cancels within the activation that created the timer; after that, use generation tokens.
+- Slice long server loops by time with `os.nanotime`; each yield costs a 50 ms tick.
+
+**Performance mode measures before it guesses.** `modes/perf.md` adds the server profiler (`profiler record 500`, `profiler view`) and a best-of-N micro-benchmark with `os.nanotime` and `collectgarbage("count")`. It also notes that FXServer runs the collector in generational mode, and asks for every change to be re-measured under each load shape.
+
+**Labelled as unverified instead of stated as fact:** ID reuse on FiveM Enhanced (documented by Cfx.re, not checkable in source), the 120 s life of a temporary ID for a player who never arrives, the Legacy-only OneSync send cadence (Enhanced uses `sv_syncTickRate`), and the conflicting guidance on cancelling `explosionEvent`.
+
+**Evals and CI:**
+- New `fivem_admin_tools` review case: an unrestricted ACE-gated command, a net-registered "server-only" payout, `pcall(json.decode)` used as validation, and a float amount that reaches KVP as a bit pattern, each with a correct look-alike decoy.
+- `scripts/check_lua_examples.py` now also lints the skill's own examples. It fails on `== true` against a native call and on an unrestricted command gated by its own `command.*` ACE. Mark an intentional wrong example with `<!-- lua-check: wrong-example -->`.
+
 ## 2026-11-30 - FiveM Enhanced, a ledger that reads the manifest, a benchmark that checks the bug
 
 ### What this update helps with

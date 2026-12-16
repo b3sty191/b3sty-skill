@@ -26,11 +26,11 @@ Apply in order to every handler that grants, removes, transfers, prices, or pays
 1. **Identity = `source`, never the payload.** Reject a non-numeric/empty `source` (server-originated) or `source <= 0`, and any payload field claiming to be the recipient. A normal player must not grant items to an arbitrary ID; only an ACE-gated admin grant may target another player (see ACE Permissions And Admin Authority).
 2. **Server-authoritative catalog.** Items, prices, weights, stack limits, and craft recipes live in server config/DB. The client sends at most an item key/id; the server maps it to real data and rejects unknown keys. Never accept `price` from the client.
 3. **Validate every field before touching value.** Type, range, and existence checks on the item key and quantity first; reject missing/extra fields as hostile.
-4. **Quantity is a positive, bounded integer.** Reject `nil`, `NaN`, `0`, negatives, floats, and values above a sane max: `local amount = tonumber(x); if not amount or amount ~= amount or amount % 1 ~= 0 or amount <= 0 or amount > MAX then return end`. A negative amount in a transfer/remove path is a dupe.
-5. **Affordability from fresh server state.** Re-read balance/inventory at the moment of the transaction, never a value cached from an earlier request. Reject if `balance < price * amount`.
-6. **Debit + grant atomically.** Check-then-mutate must not be interruptible by the same player spamming the event: a per-source in-flight lock that is always released (even on error), or a conditional DB debit checked for exactly 1 affected row in the same transaction as the grant (variant (b) below). Never `Wait()` between check and mutation with shared state exposed. One source of truth for money/inventory - the framework's RAM cache or the database, never both.
+4. **Quantity is a positive, bounded integer.** Event arguments keep their msgpack integer/float subtype, so test the raw value: `if math.type(x) ~= "integer" or x <= 0 or x > MAX then return end`, never `tonumber` (`skills/common/security-performance.md` -> Server Event Validation). Command args are strings: require `^%d+$` before converting. A negative amount in a transfer/remove path is a dupe.
+5. **Affordability from fresh server state.** Re-read balance/inventory at the moment of the transaction, never a value cached from an earlier request. Reject if `balance < price * amount`. Prices and balances are integers in the smallest unit (cents), never floats.
+6. **Debit + grant atomically.** Check-then-mutate must not be interruptible by the same player spamming the event: a per-source in-flight lock that is always released (even on error), or a conditional DB debit checked for exactly 1 affected row in the same transaction as the grant (variant (b) below). Never `Wait()` between check and mutation with shared state exposed. One source of truth for money/inventory - the framework's RAM cache or the database, never both. Remove before add, grant only after the debit landed, and compensate (refund/re-add) when the grant fails.
 7. **Rate-limit + idempotency.** Throttle per source. For one-shot grants (quest reward, daily claim), record server-side that it was claimed and reject repeats; never rely on the client not re-firing.
-8. **Admin grants are ACE-gated (`IsPlayerAceAllowed`) and logged.** No client-side "admin" flag, no spoofable identifier (see ACE Permissions And Admin Authority).
+8. **Admin grants are ACE-gated and logged.** A restricted command (`RegisterCommand(name, fn, true)`) or `IsPlayerAceAllowed` on a permission object the command does not create; no client-side "admin" flag, no spoofable identifier (see ACE Permissions And Admin Authority).
 
 ```lua
 local MAX_PER_PURCHASE = 100
@@ -55,16 +55,23 @@ end
 -- (a) Framework/RAM-authoritative (the usual ESX/QBCore/VORP case): mutate through the
 -- framework API and let it persist. No SQL, no yield between check and mutation.
 function Controller:Purchase(player, entry, itemName, amount)
-    local cost = entry.price * amount
-    if player.getMoney() < cost then return end                   -- (5) current server-held balance
+    local cost = entry.price * amount                             -- integer cents * integer
+    local balance = player.getMoney()
+    if balance < cost then return end                             -- (5) current server-held balance
     if not player.canCarryItem(itemName, amount) then return end  -- reject before debiting
     player.removeMoney(cost)
-    player.addItem(itemName, amount)
+    if player.getMoney() ~= balance - cost then return end        -- (6) debit must have landed (ESX/VORP return nothing)
+    local had = player.getItemCount(itemName)
+    local okAdd, err = pcall(player.addItem, itemName, amount)
+    if not okAdd or player.getItemCount(itemName) ~= had + amount then
+        player.addMoney(cost)                                     -- compensate the debit
+        if not okAdd then error(err, 0) end                       -- then re-raise the original error
+    end
 end
 
 -- (b) DB-authoritative: only when no framework RAM copy of money/inventory is saved back over
 -- these columns. The conditional debit IS the affordability check; returning false (0 rows =
--- cannot afford) or any SQL error rolls back both (oxmysql startTransaction, experimental).
+-- cannot afford), a throw, or any SQL error rolls back both (oxmysql >= 2.14.2 startTransaction).
 function Controller:PurchaseSql(player, entry, itemName, amount)
     local cost = entry.price * amount
 
@@ -85,16 +92,15 @@ end
 RegisterNetEvent("shop:server:buy", function(payload)
     local source = source
     if type(source) ~= "number" or source <= 0 then return end   -- "" = server-side TriggerEvent
-    if type(payload) ~= "table" then return end
+    if type(payload) ~= "table" or getmetatable(payload) ~= nil then return end  -- funcref tables throw on index
     if Controller:IsThrottled(source, "buy", 250) then return end  -- (7)
 
     -- (3) field validation first
     local itemName = payload["Item"]
-    local amount = tonumber(payload["Amount"])
-    if type(itemName) ~= "string" or itemName == "" then return end
-    if not amount or amount ~= amount then return end            -- non-numeric / NaN
-    if amount % 1 ~= 0 then return end                           -- reject non-integers
-    if amount <= 0 or amount > MAX_PER_PURCHASE then return end  -- (4) positive bounded int
+    local amount = payload["Amount"]
+    if type(itemName) ~= "string" or itemName == "" or #itemName > 64 then return end
+    if math.type(amount) ~= "integer" then return end            -- (4) no strings, floats, NaN
+    if amount <= 0 or amount > MAX_PER_PURCHASE then return end  -- (4) positive, bounded
 
     local entry = Controller.Catalog[itemName]                   -- (2) server catalog
     if not entry or not entry.purchasable then return end
@@ -111,9 +117,7 @@ RegisterNetEvent("shop:server:buy", function(payload)
     local okRun, err = pcall(Controller.Purchase, Controller, player, entry, itemName, amount)  -- or PurchaseSql
     -- release only our own lock: after a yield this ID may already belong to another player (Enhanced)
     if Controller.InFlight[source] == lock then Controller.InFlight[source] = nil end
-    if not okRun then
-        print(("shop:server:buy failed for %s: %s"):format(source, err))
-    end
+    if not okRun then print(("shop:server:buy failed for %s: %s"):format(source, err)) end  -- handler = isolation boundary; Purchase itself re-raises
 end)
 
 AddEventHandler("playerDropped", function()
@@ -128,7 +132,8 @@ end)
 - An oxmysql `MySQL.transaction` rolls back only on an SQL error ([oxmysql transaction](https://overextended.dev/docs/oxmysql/Functions/transaction)): a conditional `UPDATE ... AND money >= ?` matching 0 rows still commits the rest and returns `true`. Gate the grant on the debit affecting exactly 1 row inside the same transaction, as variant (b) does (see `skills/common/database.md` -> Query Safety). `?` placeholders are mandatory; see Database And Persistence.
 - Never debit in SQL and again in a RAM-cached framework: a drop-time or autosave write of stale RAM overwrites the committed debit (and a framework that saves inventory from RAM can overwrite or double-apply the SQL grant). Use variant (a) whenever the framework caches money/inventory in RAM; see `memory/common/cfx-patterns.md` -> Player Persistence Pattern.
 - Every `.await` yields, and the player may drop before it resumes. On FiveM for GTAV Enhanced the next player to connect can get that same ID at once, so `source` after the yield may be a **different player** (on Legacy reuse needs the 16-bit counter to wrap - write for Enhanced everywhere). `DoesPlayerExist(source)` or `GetPlayer(source)` after the yield proves only that someone holds the ID. Capture the identifier or framework character ID before the yield, compare it after, and grant to that captured character (variant (b) writes by `player.identifier`); a daily reward claimed by A who drops mid-query must land on A's character and never on B who inherited the ID. A per-`source` table never cleared on `playerDropped` is the same bug on any platform. See `skills/common/runtime.md` -> The `source` Variable.
-- The locked section runs inside `pcall` so the in-flight lock is always released; `pcall` is yield-safe in CFX Lua 5.4, so `.await` inside it works.
+- The locked section runs inside `pcall` so the in-flight lock is always released (`pcall` is yield-safe in CFX Lua 5.4, so `.await` inside it works). `Purchase` compensates and re-raises; the net event handler is an isolation boundary, so it logs with `source` (`skills/common/security-performance.md` -> Callback Safety).
+- Money is an integer in the smallest unit (cents) from catalog to column (`skills/common/security-performance.md` -> Server Event Validation).
 
 Related: Atomic State Changes And Replay Protection below, ACE Permissions And Admin Authority above, and economy-specific dupe notes in `skills/common/networking.md` -> Creating Networked Entities (loot/pickup ownership).
 
@@ -142,17 +147,22 @@ Related: Atomic State Changes And Replay Protection below, ACE Permissions And A
 - Test permission grants with `test_ace` (server console) before relying on them in code.
 
 ```lua
--- admin grant: ACE-gated on the caller, target resolved server-side, logged
+-- command args are strings: digits only (no sign, spaces, hex, exponent), must fit an integer
+local function ParseCount(s)
+    return type(s) == "string" and s:match("^%d+$") and math.tointeger(tonumber(s)) or nil
+end
+
+-- admin grant: restricted command (ACE-gated by FXServer on the caller), target resolved
+-- server-side, logged. Grant it with: add_ace group.admin command.giveitem allow
 RegisterCommand("giveitem", function(source, args)
     if source == 0 then return end                       -- block console rcon for this example
-    if not IsPlayerAceAllowed(source, "command.giveitem") then return end
 
-    local target = tonumber(args[1])                      -- server ID, validated below
+    local target = ParseCount(args[1])                    -- server ID, validated below
     local itemName = args[2]
-    local amount = math.floor(tonumber(args[3]) or 0)
+    local amount = ParseCount(args[3])
     if not target or target <= 0 then return end
     if not GetPlayerName(target) then return end          -- target must be a real player
-    if not itemName or amount <= 0 or amount > 1000 then return end
+    if type(itemName) ~= "string" or not amount or amount <= 0 or amount > 1000 then return end
 
     local entry = Controller.Catalog[itemName]
     if not entry then return end
@@ -166,11 +176,14 @@ RegisterCommand("giveitem", function(source, args)
         source, GetPlayerIdentifierByType(source, "license") or "?",
         amount, itemName,
         target, GetPlayerIdentifierByType(target, "license") or "?"))
-end, false)
+end, true)                                                -- restricted: only principals allowed command.giveitem
 ```
 
+- Never pair `RegisterCommand(name, fn, false)` with `IsPlayerAceAllowed(source, "command.<name>")`: an unrestricted command also adds `builtin.everyone command.<name> allow`, every player inherits `builtin.everyone`, so the check passes for everyone. Register admin commands restricted (`true`), or gate an unrestricted one on an object the command does not create (`myres.giveitem`).
 - Do not use `GetPlayerIdentifiers(target)` as an existence check: it returns a table (truthy even when empty) for invalid IDs. Use `GetPlayerName(target)` or `DoesPlayerExist(target)` to confirm the target is a real connected player.
 - Polling `IsPlayerAceAllowed` for every player on a tight timer has caused crashes (citizenfx/fivem#2547); check it on the action path, not in a per-player loop.
+- ACL evaluation: any matching `deny` wins, and every principal inherits `builtin.everyone`, so `add_ace builtin.everyone <object> deny` also denies admins. Never blanket-deny on `builtin.everyone`; grant allows to groups instead. A resource granted the bare `command` object can run every command: grant only the specific objects it needs (`command.add_principal`).
+- `ExecuteCommand` runs one console command under `resource.<name>`; the tokenizer splits on whitespace, honours `"` quotes, and an argument starting with `#` or `//` ends the command. An identifier, job or group name formatted into `add_principal`/`add_ace` can inject arguments or truncate the line: match every interpolated field against `^[%w_:%.%-]+$` before formatting; quoting is not enough.
 
 ## Abuse Handling
 

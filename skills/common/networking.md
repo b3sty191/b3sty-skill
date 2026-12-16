@@ -9,7 +9,7 @@ Sides And Authority - Handles And Net IDs - Entity Ownership - Routing Buckets -
 ## Sides And Authority
 
 - Server decides: routing buckets, whether an entity may exist, broadcast recipients, ownership outcomes (use/claim/delete). Under OneSync clients own and simulate networked entities and FXServer migrates ownership - the server reads the owner (`NetworkGetEntityOwner`), never assigns it (Entity Ownership).
-- `IsDuplicityVersion()` is `true` on the server - branch by side with it in shared scripts.
+- `IsDuplicityVersion()` returns `1` on the server and `false` on the client - branch with `if IsDuplicityVersion() then` in shared scripts, never `== true` (boolean natives return `1`/`false`). Other results only look boolean: a void native returns `false` or an opaque integer, and on the server `TriggerEvent` returns `2146290430` when no handler cancelled and `false` when one called `CancelEvent()` - test truthiness only (`if not TriggerEvent(...) then` is a valid veto check).
 - Server-side game natives are a limited OneSync subset (entity getters/setters, player state); the rest are client-only - `skills/common/native-usage.md` -> Client, Server, And Shared Context.
 - Server-side native quirks live in `memory/`: RedM `GetEntityHealth` returns `0`, `GetVehiclePedIsIn` the last vehicle, `GetEntityModel` `0` during `entityCreating` - check `memory/common/native-bugs.md` and `memory/redm/native-bugs.md` before trusting a server-side read.
 
@@ -52,7 +52,15 @@ Sides And Authority - Handles And Net IDs - Entity Ownership - Routing Buckets -
 
 - `TriggerClientEvent(name, -1)` hits every client and scales with player count - avoid it for targeted or frequent data; one client is `TriggerClientEvent(name, playerId, ...)`.
 - Compute "players nearby" from tracked scope or server-side positions, then trigger per recipient or small set. Never let the client name the recipients.
-- Prefer state bags to manual broadcasts for replicated visible state: server writes, each client reacts via `AddStateBagChangeHandler` (`skills/common/resource-structure.md` -> State).
+- Each `TriggerClientEvent` call msgpack-packs its arguments again, so a Lua loop over K recipients packs K times (`-1` packs once in C++). For a recipient list pack once and send the bytes, or use ox_lib's `lib.triggerClientEvent(name, targets, ...)`, which does the same:
+  ```lua
+  local payload = msgpack.pack_args(zoneId, zoneState)
+  local len = #payload
+  for i = 1, #targets do
+      TriggerClientEventInternal("resource_name:client:zoneState", targets[i], payload, len)
+  end
+  ```
+- Prefer state bags to manual broadcasts for replicated visible state: server writes, each client reacts via `AddStateBagChangeHandler` (`skills/common/resource-structure.md` -> State). Clients can write some bags, so keep authoritative values in server memory (`skills/common/network-performance.md` -> State Bags).
 - Keep payloads small; send only the field that changed.
 
 ## Player Scope
@@ -79,7 +87,7 @@ Game/client-to-server events, part of FiveM/OneSync ([server-events](https://doc
 - `startProjectileEvent(sender, data)` — projectile/thrown creation; validate `weaponHash`, `projectileHash`, owner, origin.
 - `ptFxEvent(sender, data)` (FiveM only) — particle playback; cheap to abuse, so rate-limit and bound where it can grief or reveal state.
 - `removeAllWeaponsEvent(sender, data)` (FiveM only) — `data.pedId` is the net ID of a ped owned by *another* player (it fires because the sender does not own it). Resolve with `NetworkGetEntityFromNetworkId(data.pedId)` and `CancelEvent()` unless a server-authorized flow (e.g. ACE-gated police/admin) expects this sender to disarm that ped; if nothing legitimate uses it, `block_net_game_event "REMOVE_ALL_WEAPONS_EVENT"`.
-- `explosionEvent(sender, ev)` — interceptable server-side with OneSync: `AddEventHandler('explosionEvent', function(sender, ev) ...)`; `ev` has `explosionType`, `posX/Y/Z`, `damageScale`, `ownerNetId`. `CancelEvent()` stops the server routing it to other clients ([cookbook](https://docs.fivem.net/docs/cookbook/2019/08/19/onesync-intercepting-game-events-such-as-explosions/)) but does not stop other handlers and is unreliable for already-applied damage.
+- `explosionEvent(sender, ev)` — interceptable server-side with OneSync: `AddEventHandler('explosionEvent', function(sender, ev) ...)`; `ev` has `explosionType`, `posX/Y/Z`, `damageScale`, `ownerNetId`. `CancelEvent()` stops the server routing it to other clients ([cookbook](https://docs.fivem.net/docs/cookbook/2019/08/19/onesync-intercepting-game-events-such-as-explosions/)) but does not stop other handlers and is unreliable for already-applied damage. Cancelling is disputed: Cfx staff guidance says not to cancel `explosionEvent` because it desyncs clients, while anticheats cancel blacklisted types routinely - choose and document an explicit policy per explosion type instead of cancelling by default. Attribution is weak: `sender` is often the victim's client, and `ev.ownerNetId` is an entity net ID, not a player ID - start from that entity's owner (`NetworkGetEntityOwner(NetworkGetEntityFromNetworkId(ev.ownerNetId))`) and treat it as a lead, never grounds to punish `sender`.
 - RedM raises `weaponDamageEvent`, `explosionEvent`, `startProjectileEvent`, `respawnPlayerPedEvent`, `lightningEvent`, `clearPedTasksEvent` (`data.pedId`, `data.immediately`), `endLootEvent` (`data.targetId`) and the carriables (`pickupCarriableEvent`, `placeCarriableOntoParentEvent`, `sendCarriableUpdateCarryStateEvent`, `carriableVehicleStowStartEvent`, `carriableVehicleStowCompleteEvent`). Loot and carriable events are the RedM dupe surface - validate against server registry state.
 
 Convars that blunt networked-event abuse: `sv_filterRequestControl` (FiveM only; `REQUEST_CONTROL_EVENT`), `sv_enableNetworkedPhoneExplosions` (off by default), `sv_enableNetworkedSounds`, `sv_enableNetworkedScriptEntityStates`, `block_net_game_event "EVENT_NAME"` ([Server Commands](https://docs.fivem.net/docs/server-manual/server-commands/)).
@@ -107,6 +115,6 @@ For all of them: `sender` is the reporting player, never authority - no `sender`
 - Does the server decide buckets, broadcasts, creation and ownership outcomes (use, claim, delete), or is a client claim (including the current owner) trusted?
 - Are client handles and net IDs validated (type, existence, model, owner, bucket, distance) before use?
 - Are players and their entities moved into the same bucket, and reset on instance end?
-- Is any `TriggerClientEvent(name, -1)` justified, or should it be scoped/targeted?
+- Is any `TriggerClientEvent(name, -1)` justified, or should it be scoped/targeted? Is a payload sent to a recipient list packed once?
 - Are built-in client events (`weaponDamageEvent` and friends) treated as untrusted input?
 - Are networked entities server-created, registered and cleaned up?

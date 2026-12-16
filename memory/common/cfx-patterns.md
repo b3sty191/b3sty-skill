@@ -51,6 +51,7 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
   ```
 - Notes: fits inventory items, object attachers, clothing sets, other editable data maps.
 - Notes: in hot paths, direct lookup beats repeated `for` scans.
+- Notes: the `table.sort` is what makes indexes stable - `pairs` order changes from one process to the next, so server and client (or two restarts) would number an unsorted list differently.
 
 ## State Bag Render Pattern
 
@@ -229,7 +230,7 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
 - Notes: `.await` suspends only the calling thread, so saves never block the server; the crash window is one autosave interval - shorter = less loss, more DB load, 60-120s is sane.
 - Notes: one shared `SavePlayer` (the autosave loop and `playerDropped` share its write, failure, and retry logic); snapshot + `Wait(50)` keeps the backlog bounded; `onResourceStop` cannot yield, so it batches its own non-awaited write with the same `SAVE_QUERY`; dirty marking is inlined - one line.
 - Notes: never await in `onResourceStop` (abandoned at its first yield, so an awaited loop writes at most one player); for full shutdowns also save from txAdmin's `txAdmin:events:serverShuttingDown` (awaits are fine within its `delay`). Yield rules: `skills/common/runtime.md` -> Yield Hazards.
-- Notes: failed or 0-row saves are logged and retried up to `MAX_SAVE_FAILS` (the next gameplay change re-marks dirty); use `INSERT ... ON DUPLICATE KEY UPDATE` if this resource owns row creation. This is the oxmysql API (`MySQL.update` / `MySQL.update.await`), not the legacy `MySQL.async.*` aliases - error-surfacing rules in `skills/common/database.md` -> OxMySQL API Shape.
+- Notes: failed or 0-row saves are logged and retried up to `MAX_SAVE_FAILS` (the next gameplay change re-marks dirty); save with a plain `UPDATE` and `INSERT` only when it affected 0 rows (`skills/common/database.md` -> Transactions And Atomic Writes). This is the oxmysql API (`MySQL.update` / `MySQL.update.await`), not the legacy `MySQL.async.*` aliases - error-surfacing rules in `skills/common/database.md` -> OxMySQL API Shape.
 - Notes: the drop save is ordered after any in-flight autosave (bounded 10s wait) and the cache is cleared only after it returns; a final save that still fails is logged and that data is lost. So a quick reconnect cannot load stale data, store `Controller.PendingDrop[identifier]` (the save promise) on drop and gate the loader on it:
   ```lua
   local waited = 0
@@ -244,6 +245,12 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
   end
   ```
   Escalate while the save keeps missing the timeout: 1x free the memory/slot, 2x allow joins but refuse offline edits as busy (a save in flight would land on top of the edit), 4x let a join watchdog drop loads that never finish (an oxmysql await with no connection never returns), 10x give up with an ERROR log (verified: offline join/drop regression tests).
+- Notes: `json` is lua-rapidjson, not dkjson, and changes data on the way through:
+  - NaN and `math.huge` encode as bare `NaN`/`Infinity`, which is not valid JSON - reject non-finite numbers (`v ~= v or v == math.huge or v == -math.huge`) before saving.
+  - Non-integral floats keep 14 decimals: store money and counts as integers.
+  - A table with integer keys that encodes as an object (very sparse slots like `{[1] = a, [20] = b}`, integer keys mixed with string keys) comes back with string keys, so `t[20]` is nil and `t["20"]` is set: re-key with `tonumber(k)` on load, or save a list of `{ slot = 20, ... }` rows.
+  - Small holes encode as `null` and decode back to nil holes (`#` and `ipairs` stop early); tables nested deeper than 32 levels, cycles and functions fail to encode.
+  - `json.decode` does not throw on malformed text: check for `nil` (`skills/common/security-performance.md` -> Server Event Validation).
 - Notes: after the drop row is written, wait one tick and write it again if a yielding `playerDropped` handler changed the data (at most twice). Never `pcall`-swallow a load failure and leave the player on the loading screen - refuse the join with a visible reason.
 
 ## Save Sequence Guard Pattern

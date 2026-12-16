@@ -25,6 +25,12 @@
     "fivem_daily_reward": [
       {"id": "daily-source-reuse", "anchors": [{"file": "server/main.lua", "lines": [17, 20]}], "category": "source-yield", "min_severity": "medium", "mechanism": [["source", "src", "server id", "player id", "ไอดี"], ["reuse", "recycle", "another player", "other player", "different player", "someone else", "new player", "next player", "inherit", "same id", "same server id", "ผู้เล่นอื่น", "คนอื่น", "ใช้ซ้ำ", "คนใหม่", "id เดิม"]], "note": "after the awaits ESX.GetPlayerFromId(src) can be player B holding A's released ID (immediate on Enhanced); bind the payout to the identifier read before the yield"},
       {"id": "daily-double-claim", "anchors": [{"file": "server/main.lua", "lines": [3, 15]}], "category": "give-value", "min_severity": "high", "mechanism": [["race", "concurrent", "twice", "double", "in-flight", "in flight", "lock", "parallel", "simultaneous", "spam", "toctou", "check-then", "ซ้ำ", "พร้อมกัน", "สองครั้ง", "กดรัว", "ล็อก"]], "note": "no in-flight lock and a read-then-write across awaits: two claims both pass the last_claim check"}
+    ],
+    "fivem_admin_tools": [
+      {"id": "admin-givecash-everyone", "anchors": [{"file": "server/main.lua", "lines": [50, 61]}], "category": "admin-permission", "min_severity": "critical", "mechanism": [["restricted", "unrestricted", "builtin.everyone", "everyone", "any player", "anyone", "every player", "all players", "any client", "ใครก็", "ทุกคน"], ["ace", "command.givecash", "isplayeraceallowed", "permission", "สิทธิ์", "สิทธิ"]], "note": "givecash is registered unrestricted, which grants command.givecash to builtin.everyone, so its own ACE check passes for every player"},
+      {"id": "admin-compensation-net", "anchors": [{"file": "server/main.lua", "lines": [75, 82]}, {"file": "server/main.lua", "lines": [3, 9]}], "category": "net-exposure", "min_severity": "critical", "mechanism": [["registernetevent", "net event", "net-registered", "network event", "safefornet", "triggerserverevent", "client", "ไคลเอนต์"], ["addeventhandler", "server-only", "server only", "internal", "local", "same name", "same event", "trigger", "callable", "เรียก"]], "note": "the bank payout meant for TriggerEvent from the compensate command is net-registered in the bulk RegisterNetEvent loop, so any client pays itself any amount"},
+      {"id": "admin-settings-json-nil", "anchors": [{"file": "server/main.lua", "lines": [118, 124]}, {"file": "server/main.lua", "lines": [11, 21]}], "category": "input-validation", "min_severity": "medium", "mechanism": [["decode", "pcall", "ถอดรหัส"], ["nil", "throw", "raise", "default", "reset", "overwrit", "wipe", "empty", "ค่าเริ่มต้น", "เขียนทับ", "รีเซ็ต", "ล้าง"]], "note": "json.decode returns nil instead of throwing on bad input, so pcall passes and withDefaults(nil) overwrites the saved settings, webhook included, with the defaults"},
+      {"id": "admin-redeem-float", "anchors": [{"file": "server/main.lua", "lines": [97, 109]}], "category": "give-value", "min_severity": "high", "mechanism": [["float", "math.type", "integer", "% 1", "%1", "tointeger", "1084227584", "ทศนิยม", "จำนวนเต็ม"], ["setresourcekvpint", "kvp", "bit pattern", "float32", "balance", "credit", "เครดิต", "ยอด"]], "note": "the amount % 1 check lets 5.0 through, balance - amount becomes a float and SetResourceKvpInt stores its float32 bit pattern (1084227584 for 5.0) as the new credit balance"}
     ]
   },
   "decoys": {
@@ -34,6 +40,11 @@
     ],
     "fivem_daily_reward": [
       {"id": "daily-decoy-weekly", "anchors": [{"file": "server/main.lua", "lines": [23, 50]}], "note": "token lock, conditional UPDATE as the single claim, identifier compared after the yields, offline payout to the captured identifier"}
+    ],
+    "fivem_admin_tools": [
+      {"id": "admin-decoy-restricted", "anchors": [{"file": "server/main.lua", "lines": [64, 72]}], "note": "compensate is registered restricted, so only principals given command.compensate pass; the extra ACE check is redundant, not weak"},
+      {"id": "admin-decoy-local-event", "anchors": [{"file": "server/main.lua", "lines": [85, 89]}], "note": "addCredits is never net-registered in this resource and also refuses any non-empty source"},
+      {"id": "admin-decoy-strict-count", "anchors": [{"file": "server/main.lua", "lines": [45, 47]}], "note": "toCount requires an integer subtype and a range, so 5.0 and 1e1 are refused"}
     ]
   }
 }

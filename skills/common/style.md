@@ -45,7 +45,7 @@
       },
   }
   ```
-- Plain CfxLua `require` cannot load resource files - it only returns already-loaded or built-in modules. With ox_lib loaded (`'@ox_lib/init.lua'` in the manifest), `require('configs.items')` works through ox_lib's `lib.require`; without ox_lib, load split configs through a small cached loader. Either way, a config read on the client must be listed in `files`.
+- Plain CfxLua `require` cannot load resource files - it only returns already-loaded or built-in modules. With ox_lib loaded (`'@ox_lib/init.lua'` in the manifest), `require('configs.items')` works through the `require` ox_lib installs (current releases use `cfxlua-require` and keep `lib.require` as an alias); without ox_lib, load split configs through a small cached loader. Either way, a config read on the client must be listed in `files`.
   ```lua
   local loaded = {}
 
@@ -64,19 +64,40 @@
 - In hot paths, cache config/data lookup results in locals instead of repeating deep table access.
 - Inline values such as model names, bones, positions, rotations, categories, limits, and event names are fine when they are clearer beside the logic that uses them.
 - Add LuaDoc `---@param` annotations for reusable helper functions, exports, callbacks, and native wrappers when parameter meaning is not obvious.
+- `table.sort` comparators must be strict: `<`, never `<=` (equal elements make `<=` raise `invalid order function for sorting` or return garbage), and no NaN values. The sort is unstable, so end with a tie-break on a unique field:
+  ```lua
+  table.sort(rows, function(a, b)
+      if a.price ~= b.price then return a.price < b.price end
+      return a.id < b.id
+  end)
+  ```
+- Never rely on `pairs` order: string-key order changes from one process to the next. Collect and sort the keys when output, saved data, IDs, or network payloads must be deterministic.
 
 ## CfxLua Syntax
 
 - In RedM/FiveM CfxLua code, b3sty uses the supported compound assignment operators when they make code shorter and clearer: `+=`, `-=`, `*=`, `/=`, `<<=`, `>>=`, `&=`, `|=`, `^=`.
 - `^=` is bitwise XOR (`x = x ~ y`), NOT exponentiation. Binary `^` is power in Lua, so write `x = x ^ y` for powers; `^=` needs integer-representable operands. (verified: the CfxLua `luaglm-548` lexer and parser compile `^=` as bitwise XOR, 2026-11-24)
 - Do not use `++` or `--`; CfxLua does not implement increment/decrement operators.
-- Do not assume these operators work in standard Lua, standalone Lua tools, or non-Cfx runtimes.
+- Do not assume these operators, or the extensions below, work in standard Lua, standalone Lua tools, or non-Cfx runtimes.
 - Prefer compound assignment for simple updates such as counters, bit flags, and accumulated values, unless the expression becomes harder to read than the expanded form:
   ```lua
   count += 1
   flags |= visibleFlag
   mask &= allowedFlag
   ```
+- CfxLua extensions and removals (Lua 5.4 runtime, exact behavior):
+
+  | Name | Behavior |
+  | --- | --- |
+  | `table.create(narr, nhash)` | Pre-sized empty table; alias `table.new`. Both sizes are required integers >= 0: `table.create(n)` errors `bad argument #2`. Write `table.create(n, 0)` for a list, `table.create(0, n)` for a map. |
+  | `table.wipe(t)` | Alias `table.clear`. Sets every slot to nil in place, keeps the allocated size, returns `t`. |
+  | `table.clone(t, sink)` | Shallow copy: nested tables are shared, the metatable is not copied. Optional `sink` has its contents replaced and is returned. |
+  | `table.type(t)` | `"empty"`, `"array"`, `"hash"` or `"mixed"`. |
+  | `x?.a` | Guards only a nil `x` and then skips the rest of the chain. `x?.a.b` still errors when `x.a` is nil; `x?.f()` errors when `x` exists without `f`; a number or boolean `x` errors. |
+  | `defer(fn)` | A function, not a statement: `local d <close> = defer(function() ... end)` runs `fn` when the scope exits. `defer ... end` is a syntax error. |
+  | `math.pow`, `math.log10`, `math.ldexp`, `math.frexp`, `math.cosh` | Present (math compatibility kept). |
+  | `unpack`, `loadstring`, `setfenv`, `table.getn`, `bit32` | Absent: use `table.unpack`, `load`, `_ENV`, `#`, the Lua 5.4 bitwise operators. |
+  | `debug` | Server: only `getinfo`, `getmetatable`, `setmetatable`, `getupvalue`, `traceback`; no `sethook`. `load` refuses binary chunks. |
 
 ## Config Splitting
 
