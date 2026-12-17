@@ -60,7 +60,7 @@ function Controller:Purchase(player, entry, itemName, amount)
     if balance < cost then return end                             -- (5) current server-held balance
     if not player.canCarryItem(itemName, amount) then return end  -- reject before debiting
     player.removeMoney(cost)
-    if player.getMoney() ~= balance - cost then return end        -- (6) debit must have landed (ESX/VORP return nothing)
+    if player.getMoney() ~= balance - cost then return end        -- (6) debit must have landed (ESX < 1.16 and VORP return nothing)
     local had = player.getItemCount(itemName)
     local okAdd, err = pcall(player.addItem, itemName, amount)
     if not okAdd or player.getItemCount(itemName) ~= had + amount then

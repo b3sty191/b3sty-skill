@@ -13,7 +13,7 @@ For FiveM-only resources, or when a shared resource needs GTA V-specific behavio
 - Share logic in common client/server files only when the behavior is actually portable.
 - Keep GTA V-specific peds, vehicles, weapons, controls, animations, and natives in FiveM files or clearly guarded branches.
 - Do not assume RedM entity, weapon, ammo, or mount behavior matches FiveM.
-- Framework-free by default; if the project already runs a FiveM framework, isolate its code behind small local adapters.
+- ESX Legacy by default (`skills/fivem/esx.md`): use it unless the project runs QBCore/Qbox or asks for a standalone resource. Another framework goes behind the small bridge in `skills/common/frameworks.md`.
 
 ## Entities And Natives
 

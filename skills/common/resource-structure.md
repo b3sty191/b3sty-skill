@@ -44,5 +44,5 @@ Applies to both RedM and FiveM; game-specific behavior is in `skills/fivem/rules
 ## Compatibility
 
 - Check whether behavior differs between RedM and FiveM before sharing code.
-- b3sty resources assume no default framework: framework-free by default, with framework-specific logic isolated when a project depends on one so the rest stays portable.
+- Default framework: ESX Legacy on FiveM, none on RedM (`skills/fivem/rules.md` / `skills/redm/rules.md`). Code for any other framework is isolated so the rest stays portable.
 - Game-specific logic follows `skills/fivem/rules.md` or `skills/redm/rules.md` guidance unless it has been confirmed portable.

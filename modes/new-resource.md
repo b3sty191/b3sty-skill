@@ -8,11 +8,11 @@ Create a skeleton that already satisfies the b3sty rules. Paths are relative to 
 
 ## 1. Decide The Shape
 
-Infer from the request and the surrounding server repo; ask only for what cannot be inferred. Default to the smallest shape: no framework, no NUI, no database.
+Infer from the request and the surrounding server repo; ask only for what cannot be inferred. Default to the smallest shape: ESX on FiveM (none on RedM), no NUI, no database.
 
 - **Resource name** - lowercase with underscores; it prefixes every event (`name:server:action`).
 - **Game** - `gta5`, `rdr3`, or both.
-- **Framework** - none (default), or the one the server already runs (ESX, QBCore, Qbox, VORP, RSG).
+- **Framework** - ESX Legacy on FiveM (default, `skills/fivem/esx.md`); none for a standalone resource or on RedM unless the server runs VORP/RSG; QBCore/Qbox only when the server runs them.
 - **NUI** - only if the feature needs a browser UI.
 - **Database** - only if state must survive a restart.
 - **ox_lib** - only if the server already runs it (`skills/common/ox-lib.md`).
@@ -27,7 +27,7 @@ resource_name/
     config.lua
     core/client.lua
     core/server.lua
-    bridge/server.lua       -- only with a framework
+    bridge/server.lua       -- ESXProvider (skills/fivem/esx.md), or a multi-framework bridge
     html/index.html         -- only with NUI
     sql/install.sql         -- only with a database
 ```
@@ -127,7 +127,7 @@ Controller:Start()
 ```
 
 - Replace `resource_name` with the real name everywhere.
-- Add a framework bridge only from `skills/common/frameworks.md` -> Bridge Pattern, trimmed to the functions this resource uses.
+- ESX: put `ESXProvider` from `skills/fivem/esx.md` in `bridge/server.lua` and call `xPlayer` through it. Another framework: the bridge from `skills/common/frameworks.md` -> Bridge Pattern, trimmed to the functions this resource uses.
 - Put valuable actions (money, items, rewards) through `skills/common/give-value-hardening.md` -> Give-Value Event Hardening from the start.
 - For persisted state, follow `skills/common/database.md` and the persistence shape in `memory/common/cfx-patterns.md`.
 
@@ -139,4 +139,4 @@ Controller:Start()
 - No constant `Wait(0)` loop.
 - The manifest lists only files that exist, and `games` matches the natives used.
 
-Give the user the `ensure resource_name` line for `server.cfg` (after its framework and oxmysql), and the in-game steps to confirm it starts cleanly.
+Give the user the `ensure resource_name` line for `server.cfg` (after `oxmysql` and `es_extended`), and the in-game steps to confirm it starts cleanly.

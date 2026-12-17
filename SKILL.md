@@ -12,7 +12,7 @@ Rules and learned facts for RedM/FiveM Lua. The user just asks in plain words; t
 
 ## Workflow
 
-1. Identify the target: RedM/FiveM/shared; client/server/NUI/database/cross-resource; resource name; framework and dependency assumptions.
+1. Identify the target: RedM/FiveM/shared; client/server/NUI/database/cross-resource; resource name; framework (on FiveM, ESX Legacy when the project uses one and shows no other) and dependency assumptions.
 2. Inspect the local project first; follow its patterns unless they conflict with these rules. For a broad review start at the changed surfaces.
 3. Verify concretely: start/load order, event names, server validation, cleanup paths, hot paths, manual repro steps.
 
@@ -80,7 +80,7 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | native-rules | natives, entities, weapons, ammo, vehicles, horses, peds, blips, props (plus the game rules) |
 | native-usage | native reference entry -> Lua call: name conversion, `Citizen.InvokeNative` by hash, out-pointer params, RDR3 struct args, build gates |
 | debugging | diagnosis, reproduction, traces, NUI errors, database failures, native bugs, load order (plus `memory/`) |
-| frameworks | ESX, QBCore, Qbox, VORP, RSG: player lookup, money, items, jobs, lifecycle events, bridge |
+| frameworks | ESX (depth in `skills/fivem/esx.md`), QBCore, Qbox, VORP, RSG: player lookup, money, items, jobs, lifecycle events, bridge |
 | ox-lib | resource already uses ox_lib, or the user explicitly accepts adding it |
 | ox-ecosystem | ox_inventory (items, stashes, shops, `registerHook`), ox_target |
 | input | rebindable keybinds (`RegisterKeyMapping`), control checks and polling cost, disabling controls, RedM prompts |
@@ -95,6 +95,7 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | fxserver-components | C++ server components added to an official artifact via `components.json`, hooks, build pins, the txAdmin host process |
 | `skills/fivem/rules.md`, `skills/redm/rules.md` | game-specific resource, or shared behavior might differ |
 | `skills/fivem/vehicles-peds.md` | FiveM vehicles, handling fields, fuel, dashboard, ped health configs, clothing collections, weapon recoil and damage modifiers |
+| `skills/fivem/esx.md` | **primary framework on FiveM**: ESX Legacy shared object and restart-safe provider, `xPlayer` money/items/jobs (return values, throws, `onDuty`), purchase example, callbacks, `ESX.RegisterCommand`, usable items, lifecycle events, ox_inventory mode |
 | `skills/redm/vorp.md` | VORP server (`vorp_core`, `vorp_inventory`): users, currency, `Core.Callback`, inventory exports, usable items, context menus |
 | `references/server.cfg.example` | setting up or reviewing `server.cfg` |
 | `references/audit-findings-schema.md` | writing or validating `findings.json` for a review-mode full audit |

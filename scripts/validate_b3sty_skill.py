@@ -56,6 +56,7 @@ REQUIRED_PATHS = [
     "skills/fivem/rules.md",
     "skills/redm/rules.md",
     "skills/redm/vorp.md",
+    "skills/fivem/esx.md",
     "memory/common/README.md",
     "memory/common/native-bugs.md",
     "memory/common/common-errors.md",
