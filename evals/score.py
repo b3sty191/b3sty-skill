@@ -87,7 +87,8 @@ def mechanism_hits(spec: dict, rec: dict) -> bool:
 
 
 def _same_file(expected: str, actual: str) -> bool:
-    expected, actual = expected.lstrip("./"), actual.lstrip("./")
+    expected = expected.replace("\\", "/").lstrip("./")
+    actual = actual.replace("\\", "/").lstrip("./")
     return actual == expected or actual.endswith("/" + expected)
 
 
@@ -183,6 +184,7 @@ def score_case(expectations: list[dict], findings: list[dict], decoys: list[dict
 
     unmatched = [_label(usable[i]) for i in range(len(usable)) if i not in used]
     total = len(expectations)
+    matched = len(set(lenient.values()))
     return {
         "total": total,
         "caught": caught,
@@ -194,6 +196,7 @@ def score_case(expectations: list[dict], findings: list[dict], decoys: list[dict
         "by_category": {k: {"total": v[0], "strict": v[1], "lenient": v[2]} for k, v in categories.items()},
         "decoy_hits": decoy_hits,
         "unmatched_findings": unmatched,
+        "precision": matched / len(usable) if usable else 1.0,
     }
 
 
@@ -201,7 +204,7 @@ def report(result: dict, case: str) -> int:
     total = result["total"]
     print(f"case {case}: strict {len(result['caught_strict'])}/{total} "
           f"({round(result['strict_recall'] * 100)}%), lenient {len(result['caught'])}/{total} "
-          f"({round(result['recall'] * 100)}%)")
+          f"({round(result['recall'] * 100)}%), precision {round(result['precision'] * 100)}%")
     for cat, v in sorted(result["by_category"].items()):
         print(f"  {cat}: strict {v['strict']}/{v['total']}, lenient {v['lenient']}/{v['total']}")
     if result["missed"]:
@@ -354,6 +357,10 @@ def selftest() -> int:
     key = json.loads((_HERE / "EXPECTATIONS.json").read_text(encoding="utf-8"))
     problems = check_key(key, _HERE / "cases")
     expect(not problems, "answer key does not fit the fixtures", problems)
+    win = _rec("buy trusts the client price", "core\\server.lua", 7, description="price comes from the client payload")
+    expect(score_case(_EXP[:1], [win])["strict_recall"] == 1.0, "a backslash trace path did not anchor")
+    noisy = score_case(_EXP[:1], [_PERFECT[0], _rec("unrelated", "core/server.lua", 400)])
+    expect(noisy["precision"] == 0.5, "precision does not count unmatched findings", noisy)
     broken = {"cases": {"fivem_shop": [{**_EXP[0], "anchors": [{"file": "core/server.lua", "lines": [3, 999]}]},
                                        {**_EXP[1], "mechanism": [[]]}]}}
     expect(len(check_key(broken, _HERE / "cases")) == 2, "check_key missed a bad anchor or empty mechanism",
@@ -365,7 +372,19 @@ def selftest() -> int:
     return 0 if not failures else 1
 
 
+def _schema_errors(findings: list) -> list[str]:
+    import importlib.util
+    path = _HERE.parent / "scripts" / "validate_audit_findings.py"
+    spec = importlib.util.spec_from_file_location("validate_audit_findings", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.validate(findings)
+
+
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--expectations")
     parser.add_argument("--case")
@@ -396,6 +415,14 @@ def main() -> int:
     findings = json.loads(Path(args.findings).read_text(encoding="utf-8"))
     if not isinstance(findings, list):
         print("findings.json must be a JSON array", file=sys.stderr)
+        return 2
+
+    schema = _schema_errors(findings)
+    if schema:
+        for line in schema:
+            print("findings.json: " + line, file=sys.stderr)
+        print(f"findings.json fails the schema ({len(schema)} problem(s)); fix it before scoring "
+              "(scripts/validate_audit_findings.py)", file=sys.stderr)
         return 2
 
     decoys = exp_all.get("decoys", {}).get(args.case, [])

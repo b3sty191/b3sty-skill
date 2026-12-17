@@ -17,6 +17,7 @@ Lookup Workflow · Search Recipes · Reading A Doc Entry · RedM Confidence Poli
 
 Headings are `` ### `NATIVE_NAME` ``; use `.` in the pattern to avoid shell-escaping backticks. Search only the matching game file; raise `-A` for long Behavior/Notes blocks.
 
+- Any OS, name or hash: `python scripts/search_natives.py SetPedAmmoByType --game redm` (`--partial` for a substring); the `rg` forms below are equivalents.
 - Name: `rg -n -A 20 '^### .SET_PED_AMMO_BY_TYPE.' references/natives/redm-rdr3-natives.md`
 - Hash only: `rg -n -B 3 -A 20 '0x5FD1E1F011E76D7E' references/natives/redm-rdr3-natives.md`
 - Fuzzy, then open the winner: `rg -n '^### ' references/natives/redm-rdr3-natives.md | rg -i 'ammo'`

@@ -134,6 +134,9 @@ def build(cases: list[str], out: Path) -> int:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--case", action="append", help="case to include (repeat); default: every case")
     parser.add_argument("--out", required=True, help="empty directory outside this repository")

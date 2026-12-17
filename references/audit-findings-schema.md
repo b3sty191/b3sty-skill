@@ -24,7 +24,7 @@ did not earn.
 |---|---|---|
 | `fingerprint` | string | Stable per root cause across runs and verdicts. Matches `^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$`. No line, wave, agent, or severity in it. |
 | `verdict` | enum | `confirmed` \| `needs_validation` \| `rejected`. |
-| `surface` | enum | `net_event`, `builtin_event`, `nui_callback`, `command`, `callback`, `export`, `http_handler`, `sql`, `xss`, `state_bag`, `other`. |
+| `surface` | enum | `net_event`, `net_handler`, `builtin_event`, `nui_callback`, `command`, `callback`, `usable_item`, `inventory_hook`, `export`, `http_handler`, `sql`, `xss`, `state_bag`, `other`. |
 | `title` | string | One line. |
 | `description` | string | What is wrong, in plain words. |
 | `trace` | array | Ordered steps `{kind, file, line, note?}`. `kind` is `entrypoint`/`propagation`/`sink`. A multi-step trace starts at `entrypoint` and ends at `sink`; a one-step trace uses `entrypoint` or `sink`. `file` is repo-relative. |

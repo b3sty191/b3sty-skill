@@ -10,7 +10,7 @@ Lint: a block fails when it teaches a known-wrong pattern (comments are ignored)
 - `== true` / `~= true` applied directly to a native-style call (a name that
   starts with a capital letter, or `Citizen.InvokeNative(...)`): natives return
   integers such as `1`, so the comparison is false when the native says yes;
-- `RegisterCommand(..., false)` together with an `IsPlayerAceAllowed(...,
+- `RegisterCommand(..., false)` (or with no third argument) together with an `IsPlayerAceAllowed(...,
   "command.<name>")` check: an unrestricted command grants `command.<name>` to
   everyone, so that check always passes.
 
@@ -43,7 +43,7 @@ NATIVE_CALL = re.compile(r"(?<![\w.:])(?P<name>Citizen\.InvokeNative|[A-Z]\w*)\s
 EQ_TRUE_AFTER = re.compile(r"\s*(?P<op>[=~]=)\s*true\b")
 EQ_TRUE_BEFORE = re.compile(r"\btrue\s*(?P<op>[=~]=)\s*$")
 REGISTER_COMMAND = re.compile(r"(?<![\w.:])RegisterCommand\s*\(")
-UNRESTRICTED_TAIL = re.compile(r",\s*false\s*$")
+UNRESTRICTED_TAIL = re.compile(r",\s*(?:false|nil)\s*$")
 COMMAND_ACE_CHECK = re.compile(r"(?<![\w.:])IsPlayerAceAllowed\s*\([^,]*,\s*[\"']command\.")
 LONG_BRACKET = re.compile(r"\[(=*)\[")
 COMPOUND = re.compile(
@@ -53,8 +53,9 @@ BACKTICK_HASH = re.compile(r"`[^`\n]*`")
 
 
 def to_plain_lua(code: str) -> str:
+    """Comments are dropped first, so `x += 1 -- note` does not become `x = (1 -- note)`."""
     lines = []
-    for line in code.splitlines():
+    for line in mask(code)[0].splitlines():
         line = BACKTICK_HASH.sub("0", line)
         match = COMPOUND.match(line)
         if match:
@@ -120,6 +121,18 @@ def closing_paren(masked: str, open_index: int) -> int:
     return -1
 
 
+def top_level_commas(masked: str, start: int, end: int) -> int:
+    depth = count = 0
+    for ch in masked[start:end]:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            count += 1
+    return count
+
+
 def lint(code: str):
     """Yield (line within the block, message) for each wrong pattern."""
     plain, masked = mask(code)
@@ -140,9 +153,10 @@ def lint(code: str):
     if COMMAND_ACE_CHECK.search(plain):
         for call in REGISTER_COMMAND.finditer(masked):
             close = closing_paren(masked, call.end() - 1)
-            if close > 0 and UNRESTRICTED_TAIL.search(masked, call.end(), close):
+            if close > 0 and (UNRESTRICTED_TAIL.search(masked, call.end(), close)
+                              or top_level_commas(masked, call.end(), close) < 2):
                 yield line_of(call.start()), (
-                    "`RegisterCommand(..., false)` with an `IsPlayerAceAllowed(..., \"command.<name>\")` check: "
+                    "`RegisterCommand(..., false)` (or no third argument) with an `IsPlayerAceAllowed(..., \"command.<name>\")` check: "
                     "an unrestricted command grants `command.<name>` to everyone, so the check always passes")
 
 
@@ -201,6 +215,9 @@ def compile_with_luac(binary: str, source: str):
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     compile_source = find_compiler()
     if compile_source is None:
         print("No Lua 5.4 compiler found: install lua5.4 (luac5.4) or `pip install lupa`.")
