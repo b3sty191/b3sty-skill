@@ -36,6 +36,8 @@ Rules and learned facts for RedM/FiveM Lua. The user just asks in plain words; t
 
 **Performance & cleanup** - Render cosmetic/attached/preview props locally from server-owned state; networked props only for shared gameplay entities. Cache hot lookups in locals; build reverse indexes (`Items["INDEX"][name]`) for repeated searches. No `Wait(0)` unless frame-level work is required (on the server `Wait(0)` resumes on the next 50 ms tick, not the next frame); stage waits by distance/activeness. Avoid load-time caching of export results that go stale when the provider resource restarts (`skills/common/runtime.md`). Clean up entities, blips, zones, timers, callbacks, throttles, caches on player drop / resource stop, guarding entity cleanup with `DoesEntityExist`.
 
+**Dependencies** - No `dependency`/`dependencies` lines by default: FXServer stops a resource with its provider and never starts it again. Order startup with `ensure` lines in `server.cfg`, resolve providers per call behind `GetResourceState`, and re-run integration setup (core object, hooks, targets, items) on the provider's `onResourceStart` so the resource reconnects by itself after another resource restarts (`skills/common/multi-resource.md` -> Restart-Safe Integration).
+
 ## Modes
 
 | Request | Read |
@@ -88,7 +90,7 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | streaming | `stream/` assets, `data_file` metas, runtime model/dict requests with a timeout |
 | locale | translatable text, placeholders, missing keys |
 | operations | live server: saving before a txAdmin scheduled restart, admin-action events, performance budgets |
-| multi-resource | cross-resource exports, events, callbacks, dependencies, shared scripts, framework integration |
+| multi-resource | cross-resource exports, events, callbacks, dependencies and restart-safe reconnect, shared scripts, framework integration |
 | asset-protection | selling or distributing a resource: CFX Asset Escrow, `escrow_ignore`, server-side value |
 | fxserver-components | C++ server components added to an official artifact via `components.json`, hooks, build pins, the txAdmin host process |
 | `skills/fivem/rules.md`, `skills/redm/rules.md` | game-specific resource, or shared behavior might differ |

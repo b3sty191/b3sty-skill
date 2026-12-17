@@ -70,7 +70,7 @@ Threads And Waits - The `source` Variable - Exports And Stale References - Playe
       return reply, count  -- table.unpack(reply, 1, count)
   end
   ```
-- Declare dependencies instead of racing with `Wait`: `skills/common/multi-resource.md` -> Dependencies And Load Order.
+- Order startup with `ensure` and check `GetResourceState` instead of racing with `Wait`: `skills/common/multi-resource.md` -> Dependencies And Load Order.
 
 ## Players And Identifiers
 
@@ -102,8 +102,8 @@ Threads And Waits - The `source` Variable - Exports And Stale References - Playe
 ## Resource Lifecycle
 
 - `ensure name` starts a stopped resource or restarts a running one - safe to repeat in `server.cfg`, where it never restarts, and handy as a console reload; `start name` only starts a stopped one. Neither watches for crashes or restarts anything automatically: a script error does not stop a resource, and a stopped resource stays stopped until someone starts it again.
-- Load order follows declaration order: declare `dependency`/`dependencies` in `fxmanifest.lua`, and check `GetResourceState` for optional ones instead of guessing with `Wait`.
-- Stopping a resource also stops every resource that declares it as a dependency, and starting it again does **not** bring them back - they stay stopped with their `onResourceStop` already run, so a framework restart leaves dependents down and `restart oxmysql` leaves `es_extended` and everything under it stopped. `ensure` each dependent afterwards, or restart the server (verified: `ResourceDependencyLoader.cpp`).
+- Load order follows `ensure` order in `server.cfg`. Check `GetResourceState` before cross-resource calls instead of guessing with `Wait`; prefer no `dependency` lines (next point).
+- Stopping a resource also stops every resource that declares it as a dependency, and starting it again does **not** bring them back - they stay stopped with their `onResourceStop` already run, so a framework restart leaves dependents down and `restart oxmysql` leaves `es_extended` and everything under it stopped. `ensure` each dependent afterwards, or restart the server (verified: `ResourceDependencyLoader.cpp`). A resource with no `dependency` line is not stopped at all; with Restart-Safe Integration it reconnects on its own (`skills/common/multi-resource.md`).
 - Resource events: `onResourceStart(resource)` (server: any resource starting, including this one; client: only resources started after the player joined, so use `onClientResourceStart` for client init); `onResourceStarting(resource)` (before start - set up before another resource initializes); `onResourceStop(resourceName)` (both sides, every stopping resource - guard with `if resourceName ~= GetCurrentResourceName() then return end`, using the handler's own parameter name); `onServerResourceStart(resource)`/`onServerResourceStop(resource)` (server-only counterparts of `onClientResourceStart`/`onClientResourceStop`, queued onto a later tick instead of firing immediately like `onResourceStart`, fired for every resource including this one on start - guard with `resource == GetCurrentResourceName()` for your own).
 - A provider restart leaves callers' cached export results and pending callbacks stale: re-fetch references and clear pending state. See Exports And Stale References and `skills/common/security-performance.md` -> Callback Safety.
 - Degrade cleanly when a dependency is absent: `skills/common/multi-resource.md` -> Failure Handling.

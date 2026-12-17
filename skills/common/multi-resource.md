@@ -4,7 +4,7 @@ Use when a RedM/FiveM feature crosses resource boundaries: exports, events, call
 
 ## Defaults
 
-- Explicit dependencies, narrow interfaces, obvious boundaries; validate at every public/shared boundary, even from a local caller.
+- Explicit integration points, restart-safe (no `dependency` lines by default), narrow interfaces, obvious boundaries; validate at every public/shared boundary, even from a local caller.
 - No dispatcher calling arbitrary exports/functions/event names/config keys/methods from a caller-provided string.
 - No circular dependencies; a shared resource only for real reuse.
 
@@ -27,8 +27,56 @@ Use when a RedM/FiveM feature crosses resource boundaries: exports, events, call
 
 ## Dependencies And Load Order
 
-- Declare required resources in `fxmanifest.lua` (`dependency`/`dependencies`); never assume one started unless it is declared or checked with `GetResourceState(resourceName)` before optional integration calls, and never race startup with `Wait(...)`.
-- Missing required dependency: fail loudly at startup. Missing optional one: degrade cleanly.
+- Default to no `dependency`/`dependencies` lines in `fxmanifest.lua`. A declared dependency ties this resource's life to the provider: stopping or restarting the provider stops this resource too, and starting the provider again does not bring it back (`skills/common/runtime.md` -> Resource Lifecycle). Follow Restart-Safe Integration below instead.
+- Startup order comes from `server.cfg`: `ensure` providers (`oxmysql`, `ox_lib`, the framework) before the resources that use them. Never race startup with `Wait(...)`; check `GetResourceState(resourceName) == "started"` before every cross-resource call.
+- `@provider/file.lua` imports (`'@ox_lib/init.lua'`, `'@oxmysql/lib/MySQL.lua'`) still need the provider listed earlier in `server.cfg`, since ox_lib's `init.lua` errors at load when ox_lib is not started. They keep working across a provider restart because they call through export proxies.
+- Declare a `dependency` only when the resource has no useful behavior without the provider **and** being stopped along with it is acceptable, or when the project asks for it.
+- Provider missing or stopped: refuse value actions with a visible message or log, never half-apply them; optional features degrade cleanly.
+
+## Restart-Safe Integration
+
+The default for every cross-resource integration: the resource keeps running while a provider is down and reconnects by itself when it comes back.
+
+```lua
+local PROVIDER = "qb-core"
+
+local Provider = {
+    ["Core"] = nil,
+}
+
+function Provider:Get()
+    if GetResourceState(PROVIDER) ~= "started" then
+        self.Core = nil
+        return nil
+    end
+    self.Core = self.Core or exports[PROVIDER]:GetCoreObject()
+    return self.Core
+end
+
+function Provider:Setup()
+    if not self:Get() then return end
+    -- register everything the provider forgets on restart: hooks, usable items, targets, callbacks
+end
+
+AddEventHandler("onResourceStart", function(resourceName)
+    if resourceName == GetCurrentResourceName() or resourceName == PROVIDER then
+        Provider.Core = nil
+        Provider:Setup()
+    end
+end)
+
+AddEventHandler("onResourceStop", function(resourceName)
+    if resourceName ~= PROVIDER then return end
+    Provider.Core = nil
+    -- fail pending callbacks and release in-flight locks that wait on the provider
+end)
+```
+
+- Every call site goes through `Provider:Get()` and treats `nil` as "provider down". Caching the proxy (`exports.ox_inventory`) is safe; a cached return value (core object, shared object, player object) is dropped on the provider's stop and fetched again.
+- Anything registered *into* the provider lives in the provider's VM and is lost when it restarts: `ox_inventory:registerHook`, `CreateUseableItem`/`RegisterUsableItem`, `ox_target` options, framework callbacks, commands registered through the provider. Register them in `Setup()` so they come back on the provider's `onResourceStart`.
+- Client side uses the same shape with `onClientResourceStart`/`onClientResourceStop`; per-player state the provider owns (loaded character, job) arrives again through its own player-loaded event, not through `onResourceStart`.
+- A framework restart still wipes the framework's own player state until players reload; this pattern keeps *this* resource alive and reconnected, it cannot restore what the framework dropped.
+- Test it: `restart <provider>` on a test server, confirm this resource is still `started`, then repeat the main action once without restarting it.
 - Manifest paths and dependency names exact - resource folder names are the runtime names.
 
 ## Optional Integrations
@@ -61,7 +109,8 @@ Use when a RedM/FiveM feature crosses resource boundaries: exports, events, call
 ## Review Questions
 
 - Is this interface narrow enough for another resource to call safely?
-- Is the dependency required, optional or accidental - and load order declared, not guessed with waits?
+- Does the resource survive `restart <provider>` and reconnect without its own restart (no `dependency` line unless justified, integration re-run on the provider's `onResourceStart`)?
+- Is startup order set by `ensure` order in `server.cfg`, not guessed with waits?
 - Can a malicious client reach this server event through a shared event name?
 - Are exports validating as strictly as server events?
 - Does optional integration fail cleanly when the dependency is stopped?

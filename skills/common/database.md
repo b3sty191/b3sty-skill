@@ -15,7 +15,7 @@ Use when a resource reads or writes SQL, owns persisted player/resource state, c
   ```lua
   server_scripts { '@oxmysql/lib/MySQL.lua', 'core/server.lua' }
   ```
-- Declare `dependency 'oxmysql'` when needed, start `oxmysql` before resources that query, set the connection string in server config before database-backed resources start.
+- `ensure oxmysql` before resources that query (no `dependency 'oxmysql'` line: `MySQL.*` goes through the export proxy and keeps working after an oxmysql restart, while a dependency line would stop this resource with it), set the connection string in server config before database-backed resources start.
 - Credentials, webhooks, private tokens never in shared/client files.
 
 ## Query Safety
@@ -110,7 +110,7 @@ MySQL.insert.await("INSERT INTO logs (item) VALUES (?)", { item })
 - Player-controlled value reaching SQL unvalidated?
 - Action needing a transaction, conditional update or in-flight marker?
 - Query inside a loop, tick, callback spam or NUI spam path?
-- Database dependency declared and loaded before this server file?
+- `oxmysql` ensured before this resource and its loader imported before this server file?
 - Failed save keeping data dirty or otherwise recovering?
 - Migrations safe to rerun against existing production data?
 - Indexes on the columns used in frequent filters and joins?
