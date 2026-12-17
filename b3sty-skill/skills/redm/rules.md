@@ -23,6 +23,12 @@ For RedM-only resources, or when a shared resource needs RDR3-specific behavior.
 - Server-side `GetEntityHealth` and `GetVehiclePedIsIn` are unreliable in RedM — see Entity Health and Vehicle State below, plus `memory/redm/native-bugs.md`.
 - Cache repeated native calls in loops (`skills/common/native-rules.md`); clean up spawned entities on resource stop and player drop (`skills/common/security-performance.md`).
 
+## Spawned Peds
+
+- A human ped from `CreatePed` has no outfit applied and renders **invisible** until one is set. Apply a variation right after creation: `Citizen.InvokeNative(0x283978A15512B2FE, ped, true) --[[_SET_RANDOM_OUTFIT_VARIATION]]` for a random outfit, or the metaped outfit natives for a specific one. The reference rates this native's BOOL as inferred (medium confidence): keep `true`, the value in common use, and confirm the ped renders on your build.
+- Request the model with a timeout before `CreatePed` and release it with `SetModelAsNoLongerNeeded` after (`skills/common/streaming.md`); a ped spawned from an unloaded model fails silently.
+- Delete spawned peds on resource stop and when their owning player drops, guarded with `DoesEntityExist`.
+
 ## Entity Health
 
 - Never treat server-side `GetEntityHealth(entity)` as the source of truth in RedM; it can return `0` for live entities.

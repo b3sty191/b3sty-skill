@@ -18,6 +18,12 @@
 
 **Packaging:** `metadata.version` in `SKILL.md` and `version` in the plugin manifest (checked to match), so a stale install is visible. `scripts/sync_natives.py` refreshes the FiveM native reference from citizenfx/natives into a local cache that `search_natives.py` prefers; the bundled copy remains the offline fallback (the RedM reference has no public regeneration source and stays bundled). `memory/common/security-performance.md` no longer repeats the review checklists. The validator also runs on an installed copy alone and fails if repo-only material lands in the skill folder.
 
+**More frameworks checked at source:** new `skills/fivem/qbox.md` (qbx_core 1.24.1, qb-inventory 2.2.3) and `skills/redm/rsg.md` (rsg-core 3.8.1, rsg-inventory 3.7.0). Notable traps: qb-inventory `RemoveItem` with a negative amount *adds* items; Qbox `HasGroup` passes for a secondary job and ignores duty, matches a citizenid string, and throws for an unloaded player; Qbox money calls round and accept a citizenid for offline characters; rsg-inventory turns a fractional amount into `1`; RSG `user` commands are unrestricted.
+
+**Other content:** State Bag Lifecycle in `networking.md` (the old value is still in the bag inside a change handler, entities can resolve to `0`, handlers cannot reject); invisible `CreatePed` peds in RedM; a single-context fallback for ideation when no subagent tool exists.
+
+**Evals:** new `fivem_esx_pawnshop` case (4 defects, 2 decoys); the VORP `buyBait` decoy now uses the `math.type` check the rules require, so an auditor following the rules no longer scores a false positive there.
+
 **Audit tooling:**
 - `b3sty_audit_ledger.py` reads calls spread over several lines, keeps `"https://..."` strings intact, finds `RegisterNetEvent(variable)` loops and the `AddEventHandler` that handles those names (`net_handler`), and adds `lib.addCommand`, QBCore/RSG commands, usable items, `registerHook` and `AddStateBagChangeHandler(nil, ...)`. Built NUI bundles in `dist`/`build` are scanned. On `fivem_admin_tools` it now finds all four net-reachable handlers instead of one.
 - `validate_audit_findings.py` rejects backslash and drive-letter paths; `score.py` normalizes them, validates `findings.json` before scoring and reports precision.

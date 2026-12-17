@@ -64,6 +64,8 @@ REQUIRED_PATHS = [
     "skills/redm/rules.md",
     "skills/redm/vorp.md",
     "skills/fivem/esx.md",
+    "skills/fivem/qbox.md",
+    "skills/redm/rsg.md",
     "scripts/search_natives.py",
     "scripts/sync_natives.py",
     "memory/common/README.md",

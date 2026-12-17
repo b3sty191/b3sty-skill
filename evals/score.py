@@ -354,6 +354,13 @@ def selftest() -> int:
     rd = score_case(daily, [reuse])
     expect(rd["caught_strict"] == ["daily-source-reuse"], "the source-reuse finding did not match its defect", rd)
 
+    pawn = _real_specs("fivem_esx_pawnshop")
+    sell = _rec("Sell pays the unitPrice the client sends", "server/main.lua", 28, severity="critical")
+    duty = _rec("Off-duty police can seize items: only job.name is checked, not onDuty", "server/main.lua", 44,
+                severity="medium")
+    rp = score_case(pawn, [sell, duty])
+    expect(set(rp["caught_strict"]) == {"esx-sell-client-price", "esx-seize-offduty"}, "ESX pawnshop findings did not match", rp)
+
     key = json.loads((_HERE / "EXPECTATIONS.json").read_text(encoding="utf-8"))
     problems = check_key(key, _HERE / "cases")
     expect(not problems, "answer key does not fit the fixtures", problems)

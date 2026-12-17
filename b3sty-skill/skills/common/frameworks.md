@@ -2,7 +2,7 @@
 
 Use when a resource integrates a player framework: ESX, QBCore, Qbox (FiveM) or VORP, RSG (RedM). b3sty resources stay framework-free by default (`skills/fivem/rules.md` / `skills/redm/rules.md` -> Resource Defaults); add framework code only when the project already runs one.
 
-Framework APIs change between versions: the shapes below match current mainstream releases, so confirm each call against the installed source and record verified differences in `memory/`. ESX Legacy is the b3sty primary framework; its depth (return values, callbacks, commands, restart-safe provider) is in `skills/fivem/esx.md`. VORP depth (inventory export signatures, callbacks, state bags, traps) is in `skills/redm/vorp.md`.
+Framework APIs change between versions: the shapes below match current mainstream releases, so confirm each call against the installed source and record verified differences in `memory/`. ESX Legacy is the b3sty primary framework; Qbox/qb-inventory depth is in `skills/fivem/qbox.md`, RSG/rsg-inventory in `skills/redm/rsg.md`. ESX depth (return values, callbacks, commands, restart-safe provider) is in `skills/fivem/esx.md`. VORP depth (inventory export signatures, callbacks, state bags, traps) is in `skills/redm/vorp.md`.
 
 ## Defaults
 
@@ -32,7 +32,7 @@ Framework APIs change between versions: the shapes below match current mainstrea
 - Check the balance and debit in the same synchronous block with no yield between (no `Wait`, `.await`, callback or yielding export). CfxLua runs one handler at a time, so check-then-debit without a yield cannot race another event.
 - Do not trust the framework's remove call to refuse an overdraft:
   - ESX `xPlayer.removeMoney(amount, reason)` / `removeAccountMoney(account, amount, reason)`: v1.16+ returns `false` on overdraft and throws on `amount <= 0`; older versions return nothing and allow overdraft. Check `getMoney()` / `getAccount(name).money` first and honor the return value (`skills/fivem/esx.md` -> Money).
-  - QBCore/Qbox/RSG `Functions.RemoveMoney(type, amount, reason)` returns `false` on refusal, but only types in `DontAllowMinus` are protected from going negative (defaults: QBCore/Qbox `cash`, `crypto`; RSG `cash`, `gold`, `bloodmoney`). `bank` can go below zero (down to `Config.Money.MinusLimit`, default `-5000`, in QBCore/RSG; unlimited in Qbox). Check `PlayerData.money[type]` first and still honor the return value.
+  - QBCore/Qbox/RSG `Functions.RemoveMoney(type, amount, reason)` returns `false` on refusal, but only types in `DontAllowMinus` are protected from going negative (defaults: QBCore/Qbox `cash`, `crypto`; RSG v3.8.1 `cash`, `gold`, `bloodmoney`, `bank`). Unprotected types go below zero down to `Config.Money.MinusLimit` (default `-5000`) in QBCore/RSG and without limit in Qbox, whose `bank` is unprotected by default (`skills/fivem/qbox.md`, `skills/redm/rsg.md`). Check `PlayerData.money[type]` first and still honor the return value.
   - VORP `character.removeCurrency(0, amount)` (`0` money, `1` gold, `2` role token) subtracts without any check and returns nothing: check `character.money` / `character.gold` first.
 - Pass a reason string on every add/remove that accepts one - it feeds the framework's money logs - and keep your own audit log too (`skills/common/server-hardening.md` -> Logging And Secrets).
 - The give-value checklist (validation, throttle, in-flight lock, server-side price) still applies: `skills/common/give-value-hardening.md` -> Give-Value Event Hardening.

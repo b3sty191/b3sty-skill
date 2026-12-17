@@ -66,6 +66,8 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | fxserver-components | C++ server components added to an official artifact via `components.json`: portability, build pins, never replace `citizen-server-impl`, hooks (`OnServerCreate` order, `OnBeforeStart` gate, export attribution), the txAdmin host process |
 | `skills/fivem/rules.md`, `skills/redm/rules.md` | game-specific resource, or shared behavior might differ |
 | `skills/fivem/esx.md` | **default framework on FiveM**: ESX Legacy shared object and restart-safe provider, `xPlayer` money/items/jobs (return values, throws, `onDuty`), purchase example, callbacks, `ESX.RegisterCommand`, usable items, lifecycle events, ox_inventory mode |
+| `skills/fivem/qbox.md` | Qbox (`qbx_core` exports, multi-job, `HasGroup` traps, money rounding, citizenid targets) or `qb-inventory` v2 (negative amounts not rejected, hooks) |
+| `skills/redm/rsg.md` | RSG (`rsg-core`, `rsg-inventory`): decimal money, `DontAllowMinus`, unrestricted `user` commands, fractional item amounts rounded to one |
 | `skills/redm/vorp.md` | VORP server (`vorp_core`, `vorp_inventory`): users and character snapshots, currency, `Core.Callback`, notifications, state bags, inventory export signatures and traps, usable items, context menus |
 | `references/server.cfg.example` | setting up or reviewing `server.cfg` |
 | `references/audit-findings-schema.md` | writing or validating `findings.json` for a review-mode full audit |
