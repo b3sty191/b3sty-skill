@@ -69,7 +69,7 @@ Use when diagnosing RedM/FiveM resource failures, crashes, bad state, native beh
 
 - Confirm `ui_page` and every HTML/CSS/JS/font/image file are listed in `fxmanifest.lua`, and that Lua sends the message shape the browser expects.
 - Confirm every Lua `RegisterNUICallback` handler calls its `cb` exactly once on every path, early-return validation failures included: a missing `cb` makes the browser `fetch` time out and reject with an error (`skills/common/nui.md` -> Browser To Lua).
-- Clear NUI focus on close, player drop and resource stop.
+- Clear NUI focus (client side) on close, death/character unload and resource stop.
 - NUI callback payloads are untrusted even though they come from the resource UI.
 - Use browser devtools for JS errors instead of guessing from Lua logs.
 

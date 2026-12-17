@@ -27,7 +27,7 @@ Apply in order to every handler that grants, removes, transfers, prices, or pays
 2. **Server-authoritative catalog.** Items, prices, weights, stack limits, and craft recipes live in server config/DB. The client sends at most an item key/id; the server maps it to real data and rejects unknown keys. Never accept `price` from the client.
 3. **Validate every field before touching value.** Type, range, and existence checks on the item key and quantity first; reject missing/extra fields as hostile.
 4. **Quantity is a positive, bounded integer.** Event arguments keep their msgpack integer/float subtype, so test the raw value: `if math.type(x) ~= "integer" or x <= 0 or x > MAX then return end`, never `tonumber` (`skills/common/security-performance.md` -> Server Event Validation). Command args are strings: require `^%d+$` before converting. A negative amount in a transfer/remove path is a dupe.
-5. **Affordability from fresh server state.** Re-read balance/inventory at the moment of the transaction, never a value cached from an earlier request. Reject if `balance < price * amount`. Prices and balances are integers in the smallest unit (cents), never floats.
+5. **Affordability from fresh server state.** Re-read balance/inventory at the moment of the transaction, never a value cached from an earlier request. Reject if `balance < price * amount`. Prices and balances are integers in the framework's unit, never computed floats: whole dollars on ESX/QBCore/Qbox, integer cents converted to decimal dollars only at the VORP/RSG call.
 6. **Debit + grant atomically.** Check-then-mutate must not be interruptible by the same player spamming the event: a per-source in-flight lock that is always released (even on error), or a conditional DB debit checked for exactly 1 affected row in the same transaction as the grant (variant (b) below). Never `Wait()` between check and mutation with shared state exposed. One source of truth for money/inventory - the framework's RAM cache or the database, never both. Remove before add, grant only after the debit landed, and compensate (refund/re-add) when the grant fails.
 7. **Rate-limit + idempotency.** Throttle per source. For one-shot grants (quest reward, daily claim), record server-side that it was claimed and reject repeats; never rely on the client not re-firing.
 8. **Admin grants are ACE-gated and logged.** A restricted command (`RegisterCommand(name, fn, true)`) or `IsPlayerAceAllowed` on a permission object the command does not create; no client-side "admin" flag, no spoofable identifier (see ACE Permissions And Admin Authority).
@@ -45,7 +45,7 @@ function Controller:IsThrottled(source, key, limit)
     local now = GetGameTimer()
     local t = self.Throttle[source]
     if not t then t = {}; self.Throttle[source] = t end
-    if now - (t[key] or 0) < limit then return true end
+    if t[key] and now - t[key] < limit then return true end
     t[key] = now
     return false
 end
@@ -55,7 +55,7 @@ end
 -- (a) Framework/RAM-authoritative (the usual ESX/QBCore/VORP case): mutate through the
 -- framework API and let it persist. No SQL, no yield between check and mutation.
 function Controller:Purchase(player, entry, itemName, amount)
-    local cost = entry.price * amount                             -- integer cents * integer
+    local cost = entry.price * amount                             -- integer in the framework's money unit
     local balance = player.getMoney()
     if balance < cost then return end                             -- (5) current server-held balance
     if not player.canCarryItem(itemName, amount) then return end  -- reject before debiting
@@ -64,6 +64,8 @@ function Controller:Purchase(player, entry, itemName, amount)
     local had = player.getItemCount(itemName)
     local okAdd, err = pcall(player.addItem, itemName, amount)
     if not okAdd or player.getItemCount(itemName) ~= had + amount then
+        local added = player.getItemCount(itemName) - had
+        if added > 0 then player.removeItem(itemName, added) end  -- take back a partial grant before refunding
         player.addMoney(cost)                                     -- compensate the debit
         if not okAdd then error(err, 0) end                       -- then re-raise the original error
     end
@@ -133,7 +135,7 @@ end)
 - Never debit in SQL and again in a RAM-cached framework: a drop-time or autosave write of stale RAM overwrites the committed debit (and a framework that saves inventory from RAM can overwrite or double-apply the SQL grant). Use variant (a) whenever the framework caches money/inventory in RAM; see `memory/common/cfx-patterns.md` -> Player Persistence Pattern.
 - Every `.await` yields, and the player may drop before it resumes. On FiveM for GTAV Enhanced the next player to connect can get that same ID at once, so `source` after the yield may be a **different player** (on Legacy reuse needs the 16-bit counter to wrap - write for Enhanced everywhere). `DoesPlayerExist(source)` or `GetPlayer(source)` after the yield proves only that someone holds the ID. Capture the identifier or framework character ID before the yield, compare it after, and grant to that captured character (variant (b) writes by `player.identifier`); a daily reward claimed by A who drops mid-query must land on A's character and never on B who inherited the ID. A per-`source` table never cleared on `playerDropped` is the same bug on any platform. See `skills/common/runtime.md` -> The `source` Variable.
 - The locked section runs inside `pcall` so the in-flight lock is always released (`pcall` is yield-safe in CFX Lua 5.4, so `.await` inside it works). `Purchase` compensates and re-raises; the net event handler is an isolation boundary, so it logs with `source` (`skills/common/security-performance.md` -> Callback Safety).
-- Money is an integer in the smallest unit (cents) from catalog to column (`skills/common/security-performance.md` -> Server Event Validation).
+- Money is an integer in the framework's own unit: ESX, QBCore and Qbox take whole dollars, so a price of `5` means $5; VORP and RSG accept decimal dollars, so keep integer cents in your catalog and convert once at the framework call (`cents / 100`). Never hand a cents value to a whole-dollar API (a 100x overcharge) or a float to an integer-only check.
 
 Related: Atomic State Changes And Replay Protection below, ACE Permissions And Admin Authority above, and economy-specific dupe notes in `skills/common/networking.md` -> Creating Networked Entities (loot/pickup ownership).
 

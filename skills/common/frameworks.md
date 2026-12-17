@@ -90,19 +90,16 @@ if GetResourceState("qbx_core") == "started" then
     Bridge.GetPlayer = function(source) return exports.qbx_core:GetPlayer(source) end
 elseif GetResourceState("qb-core") == "started" or GetResourceState("rsg-core") == "started" then
     -- RSG is a QBCore fork: same Functions shape, different resource name.
-    local core = GetResourceState("qb-core") == "started" and exports["qb-core"]:GetCoreObject()
-        or exports["rsg-core"]:GetCoreObject()
+    local coreName = GetResourceState("qb-core") == "started" and "qb-core" or "rsg-core"
     Bridge.Name = "qb"
-    Bridge.GetPlayer = function(source) return core.Functions.GetPlayer(source) end
+    Bridge.GetPlayer = function(source) return exports[coreName]:GetCoreObject().Functions.GetPlayer(source) end
 elseif GetResourceState("es_extended") == "started" then
-    local ESX = exports.es_extended:getSharedObject()
     Bridge.Name = "esx"
-    Bridge.GetPlayer = function(source) return ESX.GetPlayerFromId(source) end
+    Bridge.GetPlayer = function(source) return exports.es_extended:getSharedObject().GetPlayerFromId(source) end
 elseif GetResourceState("vorp_core") == "started" then
-    local Core = exports.vorp_core:GetCore()
     Bridge.Name = "vorp"
     Bridge.GetPlayer = function(source)
-        local user = Core.getUser(source)
+        local user = exports.vorp_core:GetCore().getUser(source)
         local character = user and user.getUsedCharacter
         return character and character.charIdentifier and character or nil
     end
@@ -111,7 +108,10 @@ else
 end
 
 -- Cash only. No yield between the balance check and the debit.
+-- amount is in the framework's unit: integer dollars (qb/esx), decimal dollars (vorp).
 function Bridge.RemoveCash(source, amount, reason)
+    if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount == math.huge then return false end
+    if Bridge.Name ~= "vorp" and math.type(amount) ~= "integer" then return false end
     local player = Bridge.GetPlayer(source)
     if not player then return false end
 

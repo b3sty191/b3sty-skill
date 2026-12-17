@@ -25,8 +25,9 @@ Verified against VORPCORE source, 2026-11-24: `vorp_core-lua` v3.4 (`312466f`), 
 ```lua
 local Core = exports.vorp_core:GetCore()
 
-local function TakeMoney(source, price)
-    if type(price) ~= "number" or price <= 0 or price ~= math.floor(price) then return false end
+local function TakeMoney(source, cents)
+    if math.type(cents) ~= "integer" or cents <= 0 then return false end
+    local price = cents / 100 -- VORP money is decimal dollars: keep cents, convert here
     local user = Core.getUser(source)
     if not user then return false end
     local character = user.getUsedCharacter -- fresh snapshot, read right before the check

@@ -75,7 +75,7 @@ function Controller:IsThrottled(source, key, limit)
         self.ActionThrottle[source] = throttle
     end
 
-    if now - (throttle[key] or 0) < limit then
+    if throttle[key] and now - throttle[key] < limit then
         return true
     end
 
@@ -135,7 +135,7 @@ Controller:Start()
 
 - Every custom event is `resource_name:server:*` or `resource_name:client:*`, and every server handler validates `source` and its payload.
 - No client-trusted price, amount, reward, or permission.
-- Every entity, blip, zone, timer, NUI focus, and per-player table has a cleanup path on `playerDropped` and `onResourceStop`.
+- Every entity, blip, zone, timer, and per-player table has a cleanup path on `playerDropped` and `onResourceStop`; NUI focus is cleared client-side on close and `onResourceStop`.
 - No constant `Wait(0)` loop.
 - The manifest lists only files that exist, and `games` matches the natives used.
 

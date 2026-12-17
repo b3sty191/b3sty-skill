@@ -14,7 +14,7 @@ Run this checklist over a feature, resource, or diff. Each question maps to a ru
 - Give-value handler passes the checklist (identity, catalog, bounded quantity, fresh afford check, atomic debit+grant, idempotency, ACE-gated admin path)?
 - Admin/sensitive actions gated by `IsPlayerAceAllowed`, not by a client-side flag or a client-reported job/identifier?
 - Admin command registered restricted (`true`), never `false` plus `IsPlayerAceAllowed(source, "command.<name>")`, which every player passes?
-- Counts, IDs and money checked with `math.type(x) == "integer"` on the raw argument (not `tonumber`), money kept in integer cents?
+- Counts, IDs and money checked with `math.type(x) == "integer"` on the raw argument (not `tonumber`), money kept as integers in the framework's unit (whole dollars on ESX/QB/Qbox, cents converted only at the VORP/RSG call)?
 - `json.decode` of client input type-checked as a string with its `nil` result rejected?
 - Error raised by a caller-supplied callback mid-batch: state rolled back and the original error re-raised with `error(err, 0)`, not printed and dropped?
 - Throttle or cooldown present - could an unthrottled handler be a DoS or dupe vector?

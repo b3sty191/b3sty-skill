@@ -45,7 +45,7 @@ Every custom `:server:` event checks all of this before doing work:
 - `source`: a number, `> 0`, a real player, whenever the event depends on one.
 - Types: `type(...)` of every field used. Reject unexpected types instead of coercing - a table where a string was expected ends the handler, it does not get `tostring`-ed into something usable.
 - Numbers: msgpack keeps the integer/float subtype, so check the raw argument: counts, IDs and money need `math.type(x) == "integer"` plus explicit min/max bounds. `tonumber(x)` plus `x % 1 == 0` accepts `"5"`, `" 10 "`, `"0x10"` and `5.0`; reject instead of coercing or flooring. `math.tointeger(x)` only after `type(x) == "number"` (it also converts the string `"8"`). Real-valued fields: `type(x) == "number"`, `x == x`, finite bounds.
-- Money: integers in the smallest unit (cents) end to end. `/` always returns a float, `math.floor(19.99 * 100) == 1998`, `%d` errors on a non-integral float. Percentages with integer math (`price * pct // 100`); a split derives the second share by subtraction (`rest = total - share`) so the parts sum to the total.
+- Money: integers in the framework's unit end to end (whole dollars on ESX/QBCore/Qbox; integer cents converted with `/ 100` only at the VORP/RSG call). `/` always returns a float, `math.floor(19.99 * 100) == 1998`, `%d` errors on a non-integral float. Percentages with integer math (`price * pct // 100`); a split derives the second share by subtraction (`rest = total - share`) so the parts sum to the total.
 - Strings: bounded (`#s <= N` length cap) before comparing, storing, logging, or writing to the database; reject empty strings and invalid keys.
 - Names: item/action/job/weapon/config keys resolved against server-side config or indexes; unknown item, job, weapon, or config name = reject.
 - Values: never a client-provided price, reward amount, inventory count, permission group, job, target ownership, or cooldown state.
@@ -81,7 +81,7 @@ function Controller:IsActionThrottled(source, key, limit)
     local now = GetGameTimer()
     local throttle = self.ActionThrottle[source]
     if not throttle then throttle = {}; self.ActionThrottle[source] = throttle end
-    if now - (throttle[key] or 0) < limit then return true end
+    if throttle[key] and now - throttle[key] < limit then return true end
     throttle[key] = now
     return false
 end

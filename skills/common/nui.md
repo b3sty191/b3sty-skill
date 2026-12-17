@@ -125,7 +125,7 @@ end)
 
 ## Lifecycle And Cleanup
 
-- Clear NUI focus (`SetNuiFocus(false, false)`) on UI close, player drop, and resource stop.
+- Clear NUI focus (`SetNuiFocus(false, false)`) on UI close, death/character unload, and resource stop. It is a client native: server-side `playerDropped` cannot call it and needs nothing, since the client is gone.
 - Send a teardown message (`{ action = "close" }`) so the framework unmounts and stops timers/listeners; on resource stop remove the handlers, threads, and local state that fed the UI.
 - A hidden-but-persistent UI prefers hide over destroy for fast re-open, but still stops per-frame work while hidden.
 
