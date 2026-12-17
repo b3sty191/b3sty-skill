@@ -21,7 +21,7 @@ Ordinary coding tasks (write, fix, refactor, explain) need no mode.
 
 ## Workflow
 
-1. Identify the target: RedM/FiveM/shared; client/server/NUI/database/cross-resource; resource name; framework and dependency assumptions.
+1. Identify the target: RedM/FiveM/shared; client/server/NUI/database/cross-resource; resource name; framework (ESX Legacy by default on FiveM unless the project shows another) and dependency assumptions.
 2. Inspect the local project first; follow its patterns unless they conflict with these rules.
 3. Load only the matching files below; for a broad review start at the changed surfaces, then open their files.
 4. Public server events, callbacks, commands, exports, NUI callbacks, inter-resource calls: untrusted boundaries.
@@ -52,7 +52,7 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | native-rules | natives, entities, weapons, ammo, vehicles, horses, peds, blips, props, routing buckets (plus the game rules) |
 | native-usage | native reference entry -> Lua call: name conversion, `Citizen.InvokeNative` by hash, out-pointer params, RDR3 struct args, build gates, confidence policy |
 | debugging | diagnosis, reproduction, traces, NUI errors, database failures, native bugs, load order, performance investigation (plus `memory/`) |
-| frameworks | ESX, QBCore, Qbox, VORP, RSG: player lookup, money, items, jobs, lifecycle events, bridge |
+| frameworks | ESX (depth in `skills/fivem/esx.md`), QBCore, Qbox, VORP, RSG: player lookup, money, items, jobs, lifecycle events, bridge |
 | ox-lib | resource already uses ox_lib, or the user explicitly accepts adding it |
 | ox-ecosystem | ox_inventory (items, stashes, shops, `registerHook` dupe prevention), ox_target (options re-validated server-side) |
 | input | player input: rebindable keybinds (`RegisterKeyMapping`), control checks and polling cost, disabling controls, RedM prompts |
@@ -63,6 +63,7 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | asset-protection | selling or distributing a resource: CFX Asset Escrow, `escrow_ignore`, server-side value, secret hygiene |
 | fxserver-components | C++ server components added to an official artifact via `components.json`: portability, build pins, never replace `citizen-server-impl`, hooks (`OnServerCreate` order, `OnBeforeStart` gate, export attribution), the txAdmin host process |
 | `skills/fivem/rules.md`, `skills/redm/rules.md` | game-specific resource, or shared behavior might differ |
+| `skills/fivem/esx.md` | **default framework on FiveM**: ESX Legacy shared object and restart-safe provider, `xPlayer` money/items/jobs (return values, throws, `onDuty`), purchase example, callbacks, `ESX.RegisterCommand`, usable items, lifecycle events, ox_inventory mode |
 | `skills/redm/vorp.md` | VORP server (`vorp_core`, `vorp_inventory`): users and character snapshots, currency, `Core.Callback`, notifications, state bags, inventory export signatures and traps, usable items, context menus |
 | `references/server.cfg.example` | setting up or reviewing `server.cfg` |
 | `references/audit-findings-schema.md` | writing or validating `findings.json` for a review-mode full audit |

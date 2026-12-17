@@ -2,11 +2,11 @@
 
 Use when a resource integrates a player framework: ESX, QBCore, Qbox (FiveM) or VORP, RSG (RedM). b3sty resources stay framework-free by default (`skills/fivem/rules.md` / `skills/redm/rules.md` -> Resource Defaults); add framework code only when the project already runs one.
 
-Framework APIs change between versions: the shapes below match current mainstream releases, so confirm each call against the installed source and record verified differences in `memory/`. VORP depth (inventory export signatures, callbacks, state bags, traps) is in `skills/redm/vorp.md`.
+Framework APIs change between versions: the shapes below match current mainstream releases, so confirm each call against the installed source and record verified differences in `memory/`. ESX Legacy is the b3sty primary framework; its depth (return values, callbacks, commands, restart-safe provider) is in `skills/fivem/esx.md`. VORP depth (inventory export signatures, callbacks, state bags, traps) is in `skills/redm/vorp.md`.
 
 ## Defaults
 
-- Every framework call lives behind a small bridge (`bridge/server.lua`, `bridge/client.lua`): gameplay code calls `Bridge.RemoveMoney(...)`, never `xPlayer`/`Player.Functions`. This is the "small local adapter" from the game rules files, not a framework of its own.
+- An ESX-only resource calls `xPlayer` directly through the `ESXProvider` in `skills/fivem/esx.md`; no multi-framework bridge. Only a resource that must run on several frameworks puts every framework call behind a small bridge (`bridge/server.lua`, `bridge/client.lua`): gameplay code calls `Bridge.RemoveMoney(...)`, never `xPlayer`/`Player.Functions`. This is the "small local adapter" from the game rules files, not a framework of its own.
 - Only the server bridge touches money, items, jobs or saved character data; the client bridge reads display data (name, job label) and listens to lifecycle events.
 - Fetch the player object inside each server call; never cache it across yields or keep it after `playerDropped`.
 - Client-side framework data (`ESX.PlayerData`, `QBCore.Functions.GetPlayerData()`, VORP client character cache) is display-only: every money/item/job/permission decision re-reads server state.
@@ -31,7 +31,7 @@ Framework APIs change between versions: the shapes below match current mainstrea
 
 - Check the balance and debit in the same synchronous block with no yield between (no `Wait`, `.await`, callback or yielding export). CfxLua runs one handler at a time, so check-then-debit without a yield cannot race another event.
 - Do not trust the framework's remove call to refuse an overdraft:
-  - ESX `xPlayer.removeMoney(amount, reason)` / `removeAccountMoney(account, amount, reason)`: check `getMoney()` / `getAccount(name).money` first.
+  - ESX `xPlayer.removeMoney(amount, reason)` / `removeAccountMoney(account, amount, reason)`: v1.16+ returns `false` on overdraft and throws on `amount <= 0`; older versions return nothing and allow overdraft. Check `getMoney()` / `getAccount(name).money` first and honor the return value (`skills/fivem/esx.md` -> Money).
   - QBCore/Qbox/RSG `Functions.RemoveMoney(type, amount, reason)` returns `false` on refusal, but only types in `DontAllowMinus` are protected from going negative (defaults: QBCore/Qbox `cash`, `crypto`; RSG `cash`, `gold`, `bloodmoney`). `bank` can go below zero (down to `Config.Money.MinusLimit`, default `-5000`, in QBCore/RSG; unlimited in Qbox). Check `PlayerData.money[type]` first and still honor the return value.
   - VORP `character.removeCurrency(0, amount)` (`0` money, `1` gold, `2` role token) subtracts without any check and returns nothing: check `character.money` / `character.gold` first.
 - Pass a reason string on every add/remove that accepts one - it feeds the framework's money logs - and keep your own audit log too (`skills/common/server-hardening.md` -> Logging And Secrets).
@@ -45,7 +45,7 @@ Framework APIs change between versions: the shapes below match current mainstrea
 
 ## Jobs And Permissions
 
-- Read job and grade from the server player object: ESX `xPlayer.job.name` / `xPlayer.job.grade`, QBCore/Qbox/RSG `PlayerData.job.name` / `PlayerData.job.grade.level` / `PlayerData.job.onduty`, VORP `character.job` / `character.jobGrade`.
+- Read job and grade from the server player object: ESX `xPlayer.job.name` / `xPlayer.job.grade` / `xPlayer.job.onDuty` (1.16+), QBCore/Qbox/RSG `PlayerData.job.name` / `PlayerData.job.grade.level` / `PlayerData.job.onduty`, VORP `character.job` / `character.jobGrade`.
 - Check on-duty state where the framework has it: an off-duty officer must not pass a police-only check.
 - Staff/admin actions use ACE (`IsPlayerAceAllowed`), not framework groups alone, unless the project standardizes on framework groups: `skills/common/give-value-hardening.md` -> ACE Permissions And Admin Authority.
 
@@ -53,7 +53,7 @@ Framework APIs change between versions: the shapes below match current mainstrea
 
 | Framework | Character loaded (server) | Character loaded (client) | Unloaded / logout |
 |---|---|---|---|
-| ESX | `esx:playerLoaded` (`playerId, xPlayer, isNew`) | `esx:playerLoaded` (`playerData, isNew, skin`; plain data table, not an xPlayer object) | server `esx:playerDropped` (`playerId, reason`) |
+| ESX | `esx:playerLoaded` (`playerId, xPlayer, isNew`) | `esx:playerLoaded` (`playerData, isNew, skin`; plain data table, not an xPlayer object) | server `esx:playerDropped` (`playerId, reason`), multicharacter `esx:playerLogout` (`playerId, cb`), client `esx:onPlayerLogout` |
 | QBCore / Qbox | `QBCore:Server:PlayerLoaded` (`Player`) | `QBCore:Client:OnPlayerLoaded` | server `QBCore:Server:OnPlayerUnload` (`source`), client `QBCore:Client:OnPlayerUnload` |
 | VORP | `vorp:SelectedCharacter` (`source, character`) | `vorp:SelectedCharacter` (`charId`) | `playerDropped` |
 | RSG | `RSGCore:Server:PlayerLoaded` (`Player`) | `RSGCore:Client:OnPlayerLoaded` | `RSGCore:Server:OnPlayerUnload` / `RSGCore:Client:OnPlayerUnload` |
