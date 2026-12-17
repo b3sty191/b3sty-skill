@@ -41,13 +41,14 @@ AddEventHandler("explosionEvent", function(sender, ev)
     local src = tonumber(sender)                     -- string net ID; key by number so playerDropped cleans up
     if not src or src <= 0 then return end
     local now = GetGameTimer()
-    if now - (lastExplosion[src] or 0) < 250 then    -- flood: stop relaying
+    if lastExplosion[src] and now - lastExplosion[src] < 250 then    -- flood: stop relaying
         CancelEvent()
         return
     end
     lastExplosion[src] = now
 
-    if (tonumber(ev.damageScale) or 0) > 1.0 then    -- server rule, not the client's claim
+    local scale = tonumber(ev.damageScale)
+    if not scale or scale ~= scale or scale > 1.0 then    -- server rule, not the client's claim; NaN fails every comparison
         CancelEvent()
     end
 end)

@@ -157,32 +157,36 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
       ["PlayerData"] = {}, ["PlayerDirty"] = {}, ["PlayerSaving"] = {}, ["PlayerSaveFails"] = {},
   }
 
-  -- Call from a thread: it awaits the write. `force` skips the in-flight guard (final save on leave).
-  function Controller:SavePlayer(source, force)
-      if self.PlayerSaving[source] and not force then return end
-
-      local data = self.PlayerData[source]
-      if not data then return end
-
-      self.PlayerSaving[source] = true
-      self.PlayerDirty[source] = nil
-
+  -- Call from a thread: it awaits the write. In-flight state is keyed by identifier, never by
+  -- source: after the await the same source may already belong to another player (Enhanced).
+  function Controller:WriteData(data)
+      self.PlayerSaving[data.identifier] = true
       -- pcall + .await: with default oxmysql settings a callback-style query that errors never
       -- runs its callback, so the failure path below would be unreachable.
       local ok, affected = pcall(MySQL.update.await, SAVE_QUERY, { json.encode(data), data.identifier })
-      self.PlayerSaving[source] = nil
+      self.PlayerSaving[data.identifier] = nil
 
-      if ok and affected and affected > 0 then
-          self.PlayerSaveFails[source] = nil
-          return
-      end
+      if ok and affected and affected > 0 then return true end
 
       -- Error, or 0 rows (no row for this identifier; `0` is truthy in Lua, so test it).
       print(("[%s] player save failed for %s: %s"):format(GetCurrentResourceName(),
           tostring(data.identifier),
           ok and "0 rows updated" or tostring(affected):match("([^\n]*)$"):sub(1, 120)))
+      return false
+  end
 
-      if not self.PlayerData[source] then return end   -- player already cleared
+  function Controller:SavePlayer(source)
+      local data = self.PlayerData[source]
+      if not data or self.PlayerSaving[data.identifier] then return end
+
+      self.PlayerDirty[source] = nil
+      local saved = self:WriteData(data)
+      if self.PlayerData[source] ~= data then return end   -- dropped, or the ID was reused, during the write
+
+      if saved then
+          self.PlayerSaveFails[source] = nil
+          return
+      end
 
       local fails = (self.PlayerSaveFails[source] or 0) + 1
       self.PlayerSaveFails[source] = fails
@@ -191,7 +195,7 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
 
   function Controller:ClearPlayer(source)
       self.PlayerData[source], self.PlayerDirty[source] = nil, nil
-      self.PlayerSaving[source], self.PlayerSaveFails[source] = nil, nil
+      self.PlayerSaveFails[source] = nil
   end
 
   CreateThread(function()   -- spread autosave
@@ -210,17 +214,19 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
 
   AddEventHandler("playerDropped", function()   -- primary save point, always issued
       local source = source
-      if not Controller.PlayerData[source] then return end
+      local data = Controller.PlayerData[source]
+      if not data then return end
+
+      Controller:ClearPlayer(source)   -- before any yield: the next player can get this ID at once
 
       CreateThread(function()
           local waited = 0
-          while Controller.PlayerSaving[source] and waited < 10000 do   -- let an in-flight autosave land first
+          while Controller.PlayerSaving[data.identifier] and waited < 10000 do   -- let an in-flight autosave land first
               Wait(100)
               waited = waited + 100
           end
 
-          Controller:SavePlayer(source, true)
-          Controller:ClearPlayer(source)
+          Controller:WriteData(data)   -- the captured snapshot, written by identifier
       end)
   end)
 
@@ -239,10 +245,10 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
   -- Gameplay code marks dirty inline: Controller.PlayerDirty[source] = true
   ```
 - Notes: `.await` suspends only the calling thread, so saves never block the server; the crash window is one autosave interval - shorter = less loss, more DB load, 60-120s is sane.
-- Notes: one shared `SavePlayer` (the autosave loop and `playerDropped` share its write, failure, and retry logic); snapshot + `Wait(50)` keeps the backlog bounded; `onResourceStop` cannot yield, so it batches its own non-awaited write with the same `SAVE_QUERY`; dirty marking is inlined - one line.
+- Notes: one shared `WriteData` (the autosave loop and `playerDropped` share its write and failure logging); per-source tables are cleared on drop before any yield and the drop save writes the captured snapshot, so a reused ID never has its new owner's data saved or wiped; snapshot + `Wait(50)` keeps the backlog bounded; `onResourceStop` cannot yield, so it batches its own non-awaited write with the same `SAVE_QUERY`; dirty marking is inlined - one line.
 - Notes: never await in `onResourceStop` (abandoned at its first yield, so an awaited loop writes at most one player); for full shutdowns also save from txAdmin's `txAdmin:events:serverShuttingDown` (awaits are fine within its `delay`). Yield rules: `skills/common/runtime.md` -> Yield Hazards.
 - Notes: failed or 0-row saves are logged and retried up to `MAX_SAVE_FAILS` (the next gameplay change re-marks dirty); save with a plain `UPDATE` and `INSERT` only when it affected 0 rows (`skills/common/database.md` -> Transactions And Atomic Writes). This is the oxmysql API (`MySQL.update` / `MySQL.update.await`), not the legacy `MySQL.async.*` aliases - error-surfacing rules in `skills/common/database.md` -> OxMySQL API Shape.
-- Notes: the drop save is ordered after any in-flight autosave (bounded 10s wait) and the cache is cleared only after it returns; a final save that still fails is logged and that data is lost. So a quick reconnect cannot load stale data, store `Controller.PendingDrop[identifier]` (the save promise) on drop and gate the loader on it:
+- Notes: the drop save is ordered after any in-flight autosave of the same identifier (bounded 10s wait); a final save that still fails is logged and that data is lost. So a quick reconnect cannot load stale data, store `Controller.PendingDrop[identifier]` (the save promise) on drop and gate the loader on it:
   ```lua
   local waited = 0
   while Controller.PendingDrop[identifier] and waited < DROP_SAVE_TIMEOUT do
