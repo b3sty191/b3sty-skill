@@ -53,6 +53,7 @@ REQUIRED_PATHS = [
     "skills/redm/rules.md",
     "skills/redm/vorp.md",
     "skills/fivem/esx.md",
+    "scripts/search_natives.py",
     "memory/common/README.md",
     "memory/common/native-bugs.md",
     "memory/common/common-errors.md",
@@ -271,6 +272,9 @@ def check_eval_fixtures(failures: list[str]) -> None:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     failures: list[str] = []
     skill_text = read_text(ROOT / "SKILL.md")
 

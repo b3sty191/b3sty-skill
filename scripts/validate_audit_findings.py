@@ -31,8 +31,8 @@ import sys
 
 VERDICTS = {"confirmed", "needs_validation", "rejected"}
 SURFACES = {
-    "net_event", "builtin_event", "nui_callback", "command", "callback",
-    "export", "http_handler", "sql", "xss", "state_bag", "other",
+    "net_event", "net_handler", "builtin_event", "nui_callback", "command", "callback",
+    "usable_item", "inventory_hook", "export", "http_handler", "sql", "xss", "state_bag", "other",
 }
 SEVERITIES = {"critical", "high", "medium", "low", "informational"}
 CONFIDENCE = {"high", "medium", "low"}
@@ -74,6 +74,8 @@ def check_trace(trace, fp, errors):
         f = step.get("file")
         if not isinstance(f, str) or not f or f.startswith("/") or ".." in f.split("/"):
             err(errors, fp, f"trace[{i}].file must be a repo-relative path")
+        elif "\\" in f or re.match(r"^[A-Za-z]:", f):
+            err(errors, fp, f"trace[{i}].file must use forward slashes, not a Windows path: {f}")
         if not isinstance(step.get("line"), int) or step.get("line", 0) < 1:
             err(errors, fp, f"trace[{i}].line must be a positive integer")
     if len(trace) > 1:
@@ -225,6 +227,8 @@ _BAD_CASES = [
     ([_GOOD[0], _GOOD[0]], "duplicate fingerprint"),
     ([{**_GOOD[0], "fingerprint": "bad fingerprint!"}], "bad fingerprint chars"),
     ([{**_GOOD[0], "trace": [{"kind": "sink", "file": "/abs/path.lua", "line": 1}]}], "absolute path"),
+    ([{**_GOOD[0], "trace": [{"kind": "sink", "file": "core\\server.lua", "line": 1}]}], "backslash path"),
+    ([{**_GOOD[0], "trace": [{"kind": "sink", "file": "C:/res/server.lua", "line": 1}]}], "drive letter path"),
     ([{k: v for k, v in _GOOD[0].items() if k != "remediation"}], "missing remediation"),
     ([{**_GOOD[1], "validation_plan": {}}], "empty validation_plan"),
     ([{**_GOOD[0], "trace": [{"kind": "propagation", "file": "a.lua", "line": 2},
@@ -249,6 +253,9 @@ def selftest() -> int:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("findings", nargs="?", help="path to findings.json")
     parser.add_argument("--selftest", action="store_true")

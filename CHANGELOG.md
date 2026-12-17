@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-17 - Money units per framework, restart-safe resources, ESX first, audit tools that see more
+
+### What this update helps with
+
+**Money followed one unit that no framework uses.** "Integer cents everywhere" overcharged 100x on ESX/QBCore/Qbox, which take whole dollars, and VORP rejected the amounts. Money now follows each framework's unit; VORP/RSG keep integer cents and convert at the call.
+
+**The persistence example could wipe another player.** It saved and cleared by `source` after waiting up to 10 s on drop; a player who got that ID in the meantime lost their data. It now clears per-source state before any yield and saves the captured snapshot by identifier.
+
+**Resources no longer need `dependency` lines.** A declared dependency is stopped with its provider and never started again. New Restart-Safe Integration (`multi-resource.md`): `ensure` order in `server.cfg`, providers resolved per call, hooks/items/callbacks re-registered on the provider's `onResourceStart`.
+
+**ESX Legacy is the default framework on FiveM.** New `skills/fivem/esx.md`, checked against es_extended 1.16.3: `removeMoney` returns `false` on overdraft and throws on `<= 0`, `addInventoryItem` skips the weight check, `job.onDuty`, callbacks, `ESX.RegisterCommand`, lifecycle events, ox_inventory mode.
+
+**Smaller fixes in examples:** partial item grants taken back before a refund, `Bridge.RemoveCash` rejects negative/NaN amounts, throttles no longer block the first action after boot, `explosionEvent` rejects a NaN scale, `SetNuiFocus` described as client-only.
+
+**Audit tooling:**
+- `b3sty_audit_ledger.py` reads calls spread over several lines, keeps `"https://..."` strings intact, finds `RegisterNetEvent(variable)` loops and the `AddEventHandler` that handles those names (`net_handler`), and adds `lib.addCommand`, QBCore/RSG commands, usable items, `registerHook` and `AddStateBagChangeHandler(nil, ...)`. Built NUI bundles in `dist`/`build` are scanned. On `fivem_admin_tools` it now finds all four net-reachable handlers instead of one.
+- `validate_audit_findings.py` rejects backslash and drive-letter paths; `score.py` normalizes them, validates `findings.json` before scoring and reports precision.
+- `check_lua_examples.py` handles `x += 1 -- comment` and flags `RegisterCommand` with no third argument.
+- New `scripts/search_natives.py`: native lookup by Lua name, docs name or hash on any OS, no `rg` needed.
+- Every script prints UTF-8 regardless of the console code page (Thai Windows cp874 crashed before). CI also runs on `windows-latest`.
+
 ## 2026-12-16 - Five wrong rules fixed, an admin example that let anyone give items, CfxLua facts checked at source
 
 ### What this update helps with

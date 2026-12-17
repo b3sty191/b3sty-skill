@@ -68,7 +68,7 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | `references/server.cfg.example` | setting up or reviewing `server.cfg` |
 | `references/audit-findings-schema.md` | writing or validating `findings.json` for a review-mode full audit |
 
-Natives: `references/natives/fivem-gta5-natives.md` (FiveM/GTA V) and `references/natives/redm-rdr3-natives.md` (RedM/RDR3) are multi-megabyte dumps: never read one whole, never page through it. Search the name or hash (`rg -n "GET_ENTITY_HEALTH" references/natives/fivem-gta5-natives.md`), then read only that entry plus ~40 lines. Search only to verify a specific native name, hash, namespace, signature, parameter behavior, or game difference.
+Natives: `references/natives/fivem-gta5-natives.md` (FiveM/GTA V) and `references/natives/redm-rdr3-natives.md` (RedM/RDR3) are multi-megabyte dumps: never read one whole, never page through it. Look up the name or hash with `python scripts/search_natives.py GetEntityHealth` (Lua name, docs name or `0x` hash; `--game fivem|redm`, `--partial`; works on Windows without `rg`), which prints only the matching entries. Without Python, `rg -n "GET_ENTITY_HEALTH" <dump>` and read that entry plus ~40 lines. Search only to verify a specific native name, hash, namespace, signature, parameter behavior, or game difference.
 
 After editing this skill package, run `scripts/validate_b3sty_skill.py`.
 
