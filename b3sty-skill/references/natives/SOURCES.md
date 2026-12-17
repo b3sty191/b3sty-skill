@@ -7,10 +7,11 @@ Generated native references are kept here for lookup. They should be searched wi
 - Scope: GTA V / FiveM native reference.
 - Current file: `references/natives/fivem-gta5-natives.md`
 - Previous filename: `NATIVES_GTA5.md`
-- Declared source in file header: `https://github.com/citizenfx/natives` branch `main` and `https://docs.fivem.net/natives/`
+- Declared source in file header: `https://github.com/citizenfx/natives` branch `master` and `https://docs.fivem.net/natives/`
 - Content note: the file header says the per-native documentation is taken verbatim from the source repo.
 - License note: GitHub's repository license API returned no license file for `citizenfx/natives` during the 2026-07-02 pre-publication check (re-checked 2026-11-20, still none). Do not assume this repository's MIT license covers this generated reference.
-- Regenerate with `build_natives_doc.py` (pure standard library, no network of its own):
+- Refresh into the local cache (what `scripts/search_natives.py` reads first): `python scripts/sync_natives.py`. It clones upstream (or downloads the zip without git), runs the builder below and writes `~/.cache/b3sty-skill/natives/fivem-gta5-natives.md` (`--where` prints the path; `B3STY_CACHE` overrides it). The bundled file stays as the offline fallback and for the package validator's native-name checks.
+- Regenerate the bundled file with `build_natives_doc.py` (pure standard library, no network of its own):
   ```bash
   git clone --depth 1 https://github.com/citizenfx/natives /tmp/cfx-natives
   python3 -I references/natives/build_natives_doc.py /tmp/cfx-natives \

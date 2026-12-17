@@ -1,6 +1,8 @@
 ---
 name: b3sty-skill
 description: "b3sty rules for writing, refactoring, reviewing/auditing, debugging, optimizing, or designing FiveM/RedM Lua resources: fxmanifest, natives/InvokeNative, events/callbacks/exports, NUI (XSS), OneSync (net IDs, ownership, routing buckets, state bags), built-in client events, ESX/QBCore/Qbox/VORP/RSG/ox, oxmysql/SQL injection, ACE, secrets/convars, SetHttpHandler, txAdmin/server.cfg, throttles, dupes/anti-cheat, runtime gotchas (source, threads, game builds), cleanup. Use for any FXServer resource task."
+metadata:
+  version: "2026.12.17"
 ---
 
 # b3sty Skill
@@ -68,7 +70,7 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | `references/server.cfg.example` | setting up or reviewing `server.cfg` |
 | `references/audit-findings-schema.md` | writing or validating `findings.json` for a review-mode full audit |
 
-Natives: `references/natives/fivem-gta5-natives.md` (FiveM/GTA V) and `references/natives/redm-rdr3-natives.md` (RedM/RDR3) are multi-megabyte dumps: never read one whole, never page through it. Look up the name or hash with `python scripts/search_natives.py GetEntityHealth` (Lua name, docs name or `0x` hash; `--game fivem|redm`, `--partial`; works on Windows without `rg`), which prints only the matching entries. Without Python, `rg -n "GET_ENTITY_HEALTH" <dump>` and read that entry plus ~40 lines. Search only to verify a specific native name, hash, namespace, signature, parameter behavior, or game difference.
+Natives: `references/natives/fivem-gta5-natives.md` (FiveM/GTA V) and `references/natives/redm-rdr3-natives.md` (RedM/RDR3) are multi-megabyte dumps: never read one whole, never page through it. Look up the name or hash with `python scripts/search_natives.py GetEntityHealth` (Lua name, docs name or `0x` hash; `--game fivem|redm`, `--partial`; works on Windows without `rg`), which prints only the matching entries; `python scripts/sync_natives.py` refreshes the FiveM reference from upstream into a local cache that the lookup then prefers. Without Python, `rg -n "GET_ENTITY_HEALTH" <dump>` and read that entry plus ~40 lines. Search only to verify a specific native name, hash, namespace, signature, parameter behavior, or game difference.
 
 After editing this skill package, run `scripts/validate_b3sty_skill.py`.
 

@@ -44,7 +44,7 @@ auditor inside this repository. Build a blind workspace instead:
 python3 evals/prepare_blind_run.py --case fivem_shop --out /tmp/b3sty-blind
 ```
 
-It copies `SKILL.md`, `modes/`, `skills/`, `memory/`, `references/` and the two
+It copies the skill folder's `SKILL.md`, `modes/`, `skills/`, `memory/`, `references/` and the two
 audit scripts, plus the case, then fails if any copied file carries an
 expectation id, a key note, or a key file. Start the runner in that folder with
 nothing else, give it the prompt from `TASK.md`, then grade from the repo:

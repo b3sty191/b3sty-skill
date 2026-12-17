@@ -22,15 +22,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python scripts/validate_b3sty_skill.py
+      - run: python b3sty-skill/scripts/validate_b3sty_skill.py
       - if: runner.os == 'Linux'
         run: sudo apt-get install -y lua5.4
       - if: runner.os != 'Linux'
         run: python -m pip install lupa
-      - run: python scripts/check_lua_examples.py
-      - run: python scripts/b3sty_audit_ledger.py --selftest
-      - run: python scripts/validate_audit_findings.py --selftest
-      - run: python scripts/search_natives.py --selftest
+      - run: python b3sty-skill/scripts/check_lua_examples.py
+      - run: python b3sty-skill/scripts/b3sty_audit_ledger.py --selftest
+      - run: python b3sty-skill/scripts/validate_audit_findings.py --selftest
+      - run: python b3sty-skill/scripts/search_natives.py --selftest
+      - run: python b3sty-skill/scripts/sync_natives.py && python b3sty-skill/scripts/search_natives.py GetEntityHealth --game fivem
+        env:
+          B3STY_CACHE: ${{ runner.temp }}/b3sty-cache
       - run: python evals/score.py --selftest
       - run: python evals/prepare_blind_run.py --out "$RUNNER_TEMP/blind"
       - name: Output survives a non-UTF-8 console code page (Thai cp874)
@@ -40,4 +43,4 @@ jobs:
           PYTHONIOENCODING: ""
         run: |
           chcp 874
-          python scripts/search_natives.py GetEntityHealth --game fivem
+          python b3sty-skill/scripts/search_natives.py GetEntityHealth --game fivem

@@ -10,10 +10,21 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRED_PATHS = [
-    "SKILL.md",
+# The repo around the skill folder. An installed copy has only ROOT, so repo-level
+# checks (README, AGENTS, plugin manifest, CI, evals) run only when the repo is there.
+REPO = ROOT.parent
+IN_REPO = (REPO / ".claude-plugin" / "marketplace.json").is_file() and (REPO / "evals").is_dir()
+REPO_REQUIRED_PATHS = [
     "AGENTS.md",
     "README.md",
+    ".github/workflows/validate.yml",
+    ".claude-plugin/marketplace.json",
+    "evals/EXPECTATIONS.json",
+]
+# Repo-only material that must never sit inside the installed skill folder.
+FORBIDDEN_IN_SKILL = ["evals", "trigger-evals", "EXPECTATIONS.json"]
+REQUIRED_PATHS = [
+    "SKILL.md",
     "agents/openai.yaml",
     "skills/common/style.md",
     "skills/common/fxserver.md",
@@ -54,6 +65,7 @@ REQUIRED_PATHS = [
     "skills/redm/vorp.md",
     "skills/fivem/esx.md",
     "scripts/search_natives.py",
+    "scripts/sync_natives.py",
     "memory/common/README.md",
     "memory/common/native-bugs.md",
     "memory/common/common-errors.md",
@@ -68,13 +80,18 @@ REQUIRED_PATHS = [
     "references/natives/build_natives_doc.py",
     "references/natives/SOURCES.md",
     "references/server.cfg.example",
-    ".github/workflows/validate.yml",
-    ".claude-plugin/marketplace.json",
 ]
 
 
 def fail(message: str, failures: list[str]) -> None:
     failures.append(message)
+
+
+def display(path: Path) -> str:
+    try:
+        return path.relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.relative_to(REPO).as_posix()
 
 
 def read_text(path: Path) -> str:
@@ -85,6 +102,13 @@ def check_required_paths(failures: list[str]) -> None:
     for relative in REQUIRED_PATHS:
         if not (ROOT / relative).exists():
             fail(f"Missing required path: {relative}", failures)
+    if IN_REPO:
+        for relative in REPO_REQUIRED_PATHS:
+            if not (REPO / relative).exists():
+                fail(f"Missing required repo path: {relative}", failures)
+    for name in FORBIDDEN_IN_SKILL:
+        for path in ROOT.rglob(name):
+            fail(f"Repo-only material inside the skill folder: {path.relative_to(ROOT).as_posix()}", failures)
 
 
 def check_skill_frontmatter(skill_text: str, failures: list[str]) -> None:
@@ -171,13 +195,14 @@ def check_backticked_paths(markdown_path: Path, failures: list[str]) -> None:
     text = read_text(markdown_path)
     for value in re.findall(r"`([^`]+)`", text):
         normalized = value.replace("\\", "/")
+        if normalized.startswith("b3sty-skill/"):
+            normalized = normalized[len("b3sty-skill/"):]
         if not normalized.startswith(("skills/", "memory/", "references/", "agents/", "scripts/")):
             continue
 
         candidate = ROOT / normalized
         if not candidate.exists():
-            relative = markdown_path.relative_to(ROOT).as_posix()
-            fail(f"{relative} references missing path: {normalized}", failures)
+            fail(f"{display(markdown_path)} references missing path: {normalized}", failures)
 
 
 SECTION_REF = re.compile(r"`((?:skills|memory|references)/[^`]+\.md)` -> ([^\n]+)")
@@ -213,7 +238,7 @@ def check_section_references(markdown_path: Path, failures: list[str]) -> None:
             " ".join(words[:end]).rstrip(",.;:)") in headings
             for end in range(len(words), 0, -1)
         ):
-            relative = markdown_path.relative_to(ROOT).as_posix()
+            relative = display(markdown_path)
             shown = " ".join(words[:8])
             fail(
                 f"{relative} references missing section: {match.group(1)} -> {shown}",
@@ -232,9 +257,9 @@ def check_openai_yaml(failures: list[str]) -> None:
 
 
 def check_marketplace_json(failures: list[str]) -> None:
-    path = ROOT / ".claude-plugin/marketplace.json"
-    if not path.exists():
-        return  # reported by check_required_paths
+    if not IN_REPO:
+        return
+    path = REPO / ".claude-plugin/marketplace.json"
     try:
         data = json.loads(read_text(path))
     except json.JSONDecodeError as exc:
@@ -246,8 +271,15 @@ def check_marketplace_json(failures: list[str]) -> None:
     if not (data.get("owner") or {}).get("name"):
         fail(".claude-plugin/marketplace.json is missing owner.name", failures)
     plugins = data.get("plugins") or []
-    if not any(p.get("name") == "b3sty-skill" for p in plugins):
+    plugin = next((p for p in plugins if p.get("name") == "b3sty-skill"), None)
+    if not plugin:
         fail(".claude-plugin/marketplace.json must define the b3sty-skill plugin", failures)
+        return
+    if plugin.get("skills") != ["./b3sty-skill"]:
+        fail('.claude-plugin/marketplace.json b3sty-skill must list skills ["./b3sty-skill"] so evals/ is not installed', failures)
+    version = skill_version()
+    if plugin.get("version") != version:
+        fail(f".claude-plugin/marketplace.json version {plugin.get('version')!r} != SKILL.md metadata.version {version!r}", failures)
 
 
 def check_memory_readmes(failures: list[str]) -> None:
@@ -264,11 +296,23 @@ def check_reference_toc(failures: list[str]) -> None:
             fail(f"{relative} is long and should include a Contents section", failures)
 
 
+def skill_version() -> str | None:
+    match = re.search(r"^metadata:\s*\n(?:[ \t]+.*\n)*?[ \t]+version:\s*[\"']?([\w.-]+)", read_text(ROOT / "SKILL.md"), re.MULTILINE)
+    return match.group(1) if match else None
+
+
+def check_version(failures: list[str]) -> None:
+    if not skill_version():
+        fail("SKILL.md frontmatter needs metadata.version (installs cannot tell a stale copy otherwise)", failures)
+
+
 def check_eval_fixtures(failures: list[str]) -> None:
     """Eval fixtures must not name their own bugs: EXPECTATIONS.json is the answer key."""
-    for path in sorted((ROOT / "evals" / "cases").rglob("*")):
+    if not IN_REPO:
+        return
+    for path in sorted((REPO / "evals" / "cases").rglob("*")):
         if path.is_file() and "planted" in read_text(path).lower():
-            fail(f"Eval fixture leaks its answer key (remove the PLANTED hint): {path.relative_to(ROOT).as_posix()}", failures)
+            fail(f"Eval fixture leaks its answer key (remove the PLANTED hint): {path.relative_to(REPO).as_posix()}", failures)
 
 
 def main() -> int:
@@ -287,6 +331,7 @@ def main() -> int:
     check_modes(failures)
     check_routing_table(skill_text, failures)
     check_eval_fixtures(failures)
+    check_version(failures)
 
     # Validate cross-links (backticked skill/memory/references paths) everywhere
     # rules live, not only the top-level entry points. Skip the large generated
@@ -295,7 +340,9 @@ def main() -> int:
         ROOT / "references" / "natives" / "fivem-gta5-natives.md",
         ROOT / "references" / "natives" / "redm-rdr3-natives.md",
     }
-    cross_link_files = [ROOT / "SKILL.md", ROOT / "README.md", ROOT / "AGENTS.md"]
+    cross_link_files = [ROOT / "SKILL.md"]
+    if IN_REPO:
+        cross_link_files += [REPO / "README.md", REPO / "AGENTS.md"]
     cross_link_files += sorted((ROOT / "skills").rglob("*.md"))
     cross_link_files += sorted((ROOT / "memory").rglob("*.md"))
     cross_link_files += sorted((ROOT / "modes").glob("*.md"))

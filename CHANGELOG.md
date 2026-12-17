@@ -14,6 +14,10 @@
 
 **Smaller fixes in examples:** partial item grants taken back before a refund, `Bridge.RemoveCash` rejects negative/NaN amounts, throttles no longer block the first action after boot, `explosionEvent` rejects a NaN scale, `SetNuiFocus` described as client-only.
 
+**Breaking for git-clone installs: the skill moved into `b3sty-skill/`.** Installs no longer receive `evals/` (vulnerable fixtures and the answer key) or `trigger-evals/`. The plugin manifest points at `./b3sty-skill` and skills.sh finds it there; a clone made directly into `~/.claude/skills/b3sty-skill` must be re-linked to the subfolder (README -> Install).
+
+**Packaging:** `metadata.version` in `SKILL.md` and `version` in the plugin manifest (checked to match), so a stale install is visible. `scripts/sync_natives.py` refreshes the FiveM native reference from citizenfx/natives into a local cache that `search_natives.py` prefers; the bundled copy remains the offline fallback (the RedM reference has no public regeneration source and stays bundled). `memory/common/security-performance.md` no longer repeats the review checklists. The validator also runs on an installed copy alone and fails if repo-only material lands in the skill folder.
+
 **Audit tooling:**
 - `b3sty_audit_ledger.py` reads calls spread over several lines, keeps `"https://..."` strings intact, finds `RegisterNetEvent(variable)` loops and the `AddEventHandler` that handles those names (`net_handler`), and adds `lib.addCommand`, QBCore/RSG commands, usable items, `registerHook` and `AddStateBagChangeHandler(nil, ...)`. Built NUI bundles in `dist`/`build` are scanned. On `fivem_admin_tools` it now finds all four net-reachable handlers instead of one.
 - `validate_audit_findings.py` rejects backslash and drive-letter paths; `score.py` normalizes them, validates `findings.json` before scoring and reports precision.

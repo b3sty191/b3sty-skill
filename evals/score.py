@@ -374,7 +374,7 @@ def selftest() -> int:
 
 def _schema_errors(findings: list) -> list[str]:
     import importlib.util
-    path = _HERE.parent / "scripts" / "validate_audit_findings.py"
+    path = _HERE.parent / "b3sty-skill" / "scripts" / "validate_audit_findings.py"
     spec = importlib.util.spec_from_file_location("validate_audit_findings", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

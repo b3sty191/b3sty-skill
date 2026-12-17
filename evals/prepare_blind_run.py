@@ -40,6 +40,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 KEY = REPO / "evals" / "EXPECTATIONS.json"
+SKILL_DIR = REPO / "b3sty-skill"
 SKILL_ITEMS = ["SKILL.md", "modes", "skills", "memory", "references"]
 SKILL_SCRIPTS = ["scripts/b3sty_audit_ledger.py", "scripts/validate_audit_findings.py"]
 KEY_FILE_NAMES = {"EXPECTATIONS.json", "score.py", "prepare_blind_run.py"}
@@ -98,7 +99,7 @@ def build(cases: list[str], out: Path) -> int:
 
     skill = out / "b3sty-skill"
     for item in SKILL_ITEMS:
-        src = REPO / item
+        src = SKILL_DIR / item
         if src.is_dir():
             shutil.copytree(src, skill / item)
         else:
@@ -106,7 +107,7 @@ def build(cases: list[str], out: Path) -> int:
             shutil.copy2(src, skill / item)
     for item in SKILL_SCRIPTS:
         (skill / item).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(REPO / item, skill / item)
+        shutil.copy2(SKILL_DIR / item, skill / item)
 
     prompts = []
     for case in cases:

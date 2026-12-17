@@ -1,13 +1,18 @@
 {
     "name": "b3sty",
-    "owner": { "name": "b3sty" },
+    "owner": {
+        "name": "b3sty"
+    },
     "plugins": [
         {
             "name": "b3sty-skill",
             "source": "./",
             "description": "Ask in plain words to build, review, debug, or speed up RedM/FiveM Lua resources: server-authority security, events, natives, NUI, OxMySQL, performance.",
-            "skills": ["./"],
-            "strict": false
+            "skills": [
+                "./b3sty-skill"
+            ],
+            "strict": false,
+            "version": "2026.12.17"
         }
     ]
 }
