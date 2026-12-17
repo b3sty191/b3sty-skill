@@ -139,7 +139,7 @@ function Bridge.GetCharId(source)
 end
 ```
 
-- The core-object lookups run at load time, so the framework must be started first: put this resource later in `server.cfg`, or add a `dependency` line when it supports only one framework. Restarting the framework stops every dependent and does not start them again (`skills/common/runtime.md` -> Resource Lifecycle); see Exports And Stale References there for resources that outlive a provider restart.
+- The framework is detected at load time, so `ensure` it earlier in `server.cfg`; core objects are fetched per call, so a framework restart needs no restart here. No `dependency` line: it would stop this resource with the framework and leave it stopped (`skills/common/multi-resource.md` -> Restart-Safe Integration).
 - `Bridge` is a resource-scoped global for other server files in the same resource, not visible to other resources.
 - Add only the functions this resource needs (`RemoveCash`, `AddItem`, `HasJob`); mirroring the whole framework API is overengineering (`skills/common/performance.md` -> Anti-Overengineering). Character IDs come from the table above.
 

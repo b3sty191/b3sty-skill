@@ -12,7 +12,7 @@ Use only when a resource already depends on ox_lib or the task explicitly accept
 ## Manifest
 
 - Install the release zip from the maintained upstream, `overextended/ox_lib` (v3.42.2 as of 2026-11-24; docs `overextended.dev/ox_lib`): the source repo has no root `fxmanifest.lua`, and the release bundles `cfxlua-require`. Require at least v3.32.1 - it fixed a progress-prop state bag handler that created every prop twice and leaked one, which Cfx's Fall 2025 client notes flagged as letting cheaters crash nearby players; current upstream also caps props server-side (`ox:progressPropLimit`, default 2). The CommunityOx fork shipped that fix in v3.32.x but has had no commits since 2026-02-20 and is archived on GitHub - do not point new installs or docs at it.
-- Declare `dependency 'ox_lib'` when the resource cannot run without it, and load ox_lib before scripts that use `lib`, `cache` or locale helpers:
+- `ensure ox_lib` before resources that use it (no `dependency 'ox_lib'` line by default, `skills/common/multi-resource.md` -> Restart-Safe Integration), and load it before scripts that use `lib`, `cache` or locale helpers:
   ```lua
   shared_scripts {
       '@ox_lib/init.lua',

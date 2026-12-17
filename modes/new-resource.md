@@ -57,7 +57,7 @@ server_scripts {
 
 - Keep `rdr3_warning` only when `rdr3` is in `games`.
 - With NUI add `ui_page 'html/index.html'` and list every asset in `files` (`skills/common/nui.md`).
-- With oxmysql, uncomment its loader line and add `dependency 'oxmysql'`.
+- With oxmysql, uncomment its loader line and `ensure oxmysql` earlier in `server.cfg`; no `dependency` line (`skills/common/multi-resource.md` -> Restart-Safe Integration).
 
 ### core/server.lua
 
