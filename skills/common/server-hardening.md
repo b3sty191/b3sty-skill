@@ -49,7 +49,7 @@ Resource-level validation cannot compensate for a soft server platform. These ar
 
 - `SetHttpHandler` publishes an unauthenticated, internet-reachable endpoint on the server's public port (`http://host:30120/<resource>/...`). Harden it exactly like a public net event: allowlist method + path, bound body size before parsing, require a server-held token for anything privileged, rate-limit per caller, 404 everything else.
 - No stack traces, file paths, or config values in HTTP error responses.
-- Each endpoint also sits behind a per-IP limiter (`http_<resource>`; numbers in `skills/common/network-performance.md` -> Rate Limits), but it barely slows a flood and is not authentication: throttle in the handler (`skills/common/http-files.md`).
+- Each endpoint also sits behind a per-IP limiter (`http_<resource>`; numbers in `skills/common/network-performance.md` -> Rate Limits), but do not rely on it, and it is not authentication: throttle in the handler (`skills/common/http-files.md`).
 - Prefer not exposing HTTP at all when events/exports can carry the traffic.
 
 ### Database and supply chain
@@ -62,7 +62,7 @@ Resource-level validation cannot compensate for a soft server platform. These ar
 
 FXServer runs resource Lua in a sandbox, so some "red flag" calls cannot do what they look like - which changes what to worry about when auditing a resource. ([Sandbox](https://docs.fivem.net/docs/developers/sandbox/))
 
-- Blocked by default: `os.execute` (all commands), `io.tmpfile()`, `io.popen` (only emulated `ls`/`dir`). `SaveResourceFile` refuses another resource's name without a grant, but it does not reject `..` in the file name and follows symlinks on Linux: allowlist names built from input (`skills/common/http-files.md`).
+- Blocked by default: `os.execute` (all commands), `io.tmpfile()`, `io.popen` (only emulated `ls`/`dir`). `SaveResourceFile` refuses another resource's name without a grant. Validating the file name is your job: allowlist names built from input (`skills/common/http-files.md`).
 - `load()` is **not** blocked. A resource that `load()`s a string fetched over HTTP is a live backdoor even inside the sandbox; that, not a blocked `os.execute`, is the real remote-code red flag (see the red-flags list above).
 - `server.cfg` grants widen the sandbox and are what to audit before adding a resource that ships them: `add_filesystem_permission A write B` (write into another resource), `add_convar_permission A read <convar>` (read a convar once reads are opt-in), `add_unsafe_worker_permission`, `add_unsafe_child_process_permission` - child processes escape the sandbox entirely. Treat an unexplained unsafe grant like obfuscated code.
 - For persistence, write inside the resource or go to the database (`skills/common/database.md`); do not expect to write elsewhere on disk.
