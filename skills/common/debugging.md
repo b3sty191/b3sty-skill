@@ -68,7 +68,7 @@ Use when diagnosing RedM/FiveM resource failures, crashes, bad state, native beh
 ## NUI Debugging
 
 - Confirm `ui_page` and every HTML/CSS/JS/font/image file are listed in `fxmanifest.lua`, and that Lua sends the message shape the browser expects.
-- Confirm every Lua `RegisterNUICallback` handler calls its `cb` exactly once on every path, early-return validation failures included: a missing `cb` makes the browser `fetch` time out and reject with an error (`skills/common/nui.md` -> Browser To Lua).
+- Confirm every Lua `RegisterNUICallback` handler calls its `cb` exactly once on every path, early-return validation failures included: the bridge has no timeout, so a missing `cb` can leave the browser `fetch` pending (`skills/common/nui.md` -> Browser To Lua).
 - Clear NUI focus on close, player drop and resource stop.
 - NUI callback payloads are untrusted even though they come from the resource UI.
 - Use browser devtools for JS errors instead of guessing from Lua logs.
@@ -76,9 +76,9 @@ Use when diagnosing RedM/FiveM resource failures, crashes, bad state, native beh
 ## Performance Debugging
 
 - Find the hot path before optimizing - measure, do not guess:
-  - `resmon 1` in the client F8 console shows per-resource frame time (ms) and memory; a resource idling above ~0.10ms or spiking on interaction is the place to look (a community rule of thumb, not an engine limit - compare against the same server's baseline, idle and during the action). Server-side `resmon` exists only in the Windows FXServer GUI; on Linux use the server profiler.
+  - `resmon 1` in the client F8 console shows per-resource frame time (ms) and memory; a resource idling above ~0.10ms or spiking on interaction is the place to look (a community rule of thumb, not an engine limit - compare against the same server's baseline, idle and during the action). What the numbers average and leave out: `skills/common/client-runtime.md` -> Reading resmon. Server-side `resmon` exists only in the Windows FXServer GUI; on Linux use the server profiler.
   - `profiler record 500` then `profiler view` (client F8 or server console) captures a tick-level trace of every resource; `profiler saveJSON <file>` exports it for `chrome://tracing` / Perfetto when the in-game view is not enough.
-  - `netEventLog 1` (client F8) lists recent net events with direction (`C->S` / `S->C`), name and payload bytes; state bags are not listed. `netgraph` shows live packets/bytes, `net_statsFile <file>` logs net stats, and `cl_drawPerf 1` overlays FPS/ping/loss.
+  - `netEventLog 1` (client F8) lists recent net events with direction (`C->S` / `S->C`), name and payload bytes; state bags and `TriggerLatentServerEvent` are not listed, and a `C->S` line does not prove that the event arrived (`skills/common/net-events.md` -> Finding A Lost Event). `netgraph` shows live packets/bytes, `net_statsFile <file>` logs net stats, and `cl_drawPerf 1` overlays FPS/ping/loss.
   - `set onesync_logFile <path>` writes a OneSync sync log - per-client packet rates and which entity owners send most. It grows fast, so enable it for a 1-30 s capture and turn it off again (verified: `ServerGameState.cpp`, FXServer 35945).
   - Client `resmon`, `netEventLog` and `profiler` are developer commands: on the production channel they print "Access denied" until the game is launched with `+set moo 31337`. `cl_drawPerf` works without it.
   - Match the tool to the hitch. "server thread hitch warning" means the 50 ms server tick ran late - slow scripts, synchronous loops, heavy handlers; profile the server. A network thread hitch is the network/send loop falling behind - check event and state bag volume with `netEventLog`, and host load; raising an unrelated `Wait` fixes neither.

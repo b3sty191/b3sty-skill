@@ -72,7 +72,10 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
   Player(source).state:set("attach", { ["1"] = true }, true)
 
   -- Client renders from state.
-  local Controller = { ["AttachedProps"] = {} }   -- [bagName] = { object, ... }
+  local Controller = {
+      ["AttachedProps"] = {},   -- [bagName] = { object, ... }
+      ["Latest"] = {}           -- [bagName] = token of the newest change
+  }
 
   function Controller:ClearAttachState(bagName)
       for _, object in ipairs(self.AttachedProps[bagName] or {}) do
@@ -84,16 +87,25 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
 
   AddStateBagChangeHandler("attach", nil, function(bagName, _, attachState)
       Controller:ClearAttachState(bagName)   -- cleared key: remove by bag name, the player may not resolve
+      local token = {}
+      Controller.Latest[bagName] = token
       if type(attachState) ~= "table" then return end
 
+      -- The handler can run before the player or ped exists here and does not run again: wait, bounded.
       local player = GetPlayerFromStateBagName(bagName)
-      if player == 0 then return end
+      local deadline = GetGameTimer() + 5000
+      while (player == 0 or not DoesEntityExist(GetPlayerPed(player))) and GetGameTimer() < deadline do
+          Wait(100)
+          player = GetPlayerFromStateBagName(bagName)
+      end
+      if Controller.Latest[bagName] ~= token then return end   -- a newer value took over
+      if player == 0 or not DoesEntityExist(GetPlayerPed(player)) then return end
 
       -- CreateObject(model, x, y, z, false, false, false), then AttachEntityToEntity(object,
       -- GetPlayerPed(player), boneIndex, ...); track each object in Controller.AttachedProps[bagName].
   end)
   ```
-- Notes: clean props up on state removal, player stream-out/drop, and resource stop.
+- Notes: clean props up on state removal, player stream-out/drop, and resource stop. Stream-out sends no state change, so watch the ped; on return every key arrives again.
 - Notes: a light reattach loop is acceptable for tracked props - attached objects can detach, stream out, or be deleted by the game.
 - Notes: never treat a client-created local prop handle as proof of ownership, reward eligibility, or saved state.
 - Notes: with strict state bag mode, never set replicated attach state from the client; send a validated server request and let the server write the bag.
@@ -333,8 +345,8 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
   ensure crest_skillissue
   ```
 - Notes (from source):
-  - `add_filesystem_permission` is accepted only while the startup cfg runs (`FilesystemPermissions.cpp`); without it `SaveResourceFile` (returns nil) and Lua `io.open` writes into another resource are refused.
-  - fxmanifest is read at scan time, not at start; `refresh` reloads the metadata of every known resource, started ones only take it on restart (`ServerResourceList.cpp`).
+  - `add_filesystem_permission` is accepted only while the startup cfg runs (`FilesystemPermissions.cpp`); without it `SaveResourceFile` (returns `false`) and Lua `io.open` writes into another resource are refused.
+  - fxmanifest is read at scan time, not at start; `refresh` reloads the metadata of every known resource, started ones only take it on restart (`ServerResourceList.cpp`); a manifest syntax error on `refresh` prints nothing and empties the metadata.
   - `@other/file.lua` resolves from disk for any scanned resource, started or not (`ScriptHost.cpp` OpenHostFile; mounts in `ServerResources.cpp` after each scan).
   - `ExecuteCommand` runs synchronously under principal `resource.<name>`: grant `add_ace resource.<name> command.<cmd> allow` (`ResourceScriptFunctions.cpp`).
   - `shared_scripts` load before `server_scripts` (`ResourceScriptingComponent.cpp`).

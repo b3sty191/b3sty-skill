@@ -9,7 +9,7 @@ Threads And Waits - The `source` Variable - Exports And Stale References - Playe
 ## Threads And Waits
 
 - `CreateThread(function() ... end)` runs a cooperative coroutine nothing preempts. Resources have separate Lua states but share one main thread (client game thread / server main thread), so a thread that never `Wait`s freezes the whole client or server tick - not just its own resource - until it returns.
-- `Wait(ms)` yields the thread; a loop without `Wait` stalls the runtime. Client: `Wait(0)` resumes next frame. Server: the main thread ticks at 20 Hz, so `Wait(0)` resumes on the next 50 ms tick (a `Wait(0)` loop runs about 20 times a second, never "per frame") and every `Wait(n)` resumes on a tick boundary, possibly one tick late (`Wait(50)` can take ~100 ms). Stage waits by distance/activeness - idle `Wait(1000)+`, nearby `Wait(500)`, active `Wait(100)`, frame work `Wait(0)` (`skills/common/performance.md` -> Performance Rules) - and gate `Wait(0)` threads by distance or state so idle ones sleep long.
+- `Wait(ms)` yields the thread; a loop without `Wait` stalls the runtime. Client: `Wait(0)` resumes next frame, and every `Wait(n)` on the first frame after `n` ms (`skills/common/client-runtime.md`). Server: the main thread ticks at 20 Hz, so `Wait(0)` resumes on the next 50 ms tick (a `Wait(0)` loop runs about 20 times a second, never "per frame") and every `Wait(n)` resumes on a tick boundary, possibly one tick late (`Wait(50)` can take ~100 ms). Stage waits by distance/activeness - idle `Wait(1000)+`, nearby `Wait(500)`, active `Wait(100)`, frame work `Wait(0)` (`skills/common/performance.md` -> Performance Rules) - and gate `Wait(0)` threads by distance or state so idle ones sleep long.
 - `Citizen.Wait`, `Citizen.Await` (awaits a future-like value inside a thread) and `Citizen.CreateThreadNow` cover specific cases; default to `Wait`/`CreateThread`.
 - Threads run until they return or the resource stops - start long-lived loops explicitly, with an exit path.
 - Every sleeping thread and pending `SetTimeout` is one entry in a single list scanned every tick, and each `CreateThread`/`SetTimeout` allocates a coroutine, a table, a registry ref and a name string. For many timers (per player, per entity, cooldowns) run one thread over a deadline table instead of one thread or timeout each.
@@ -25,7 +25,7 @@ Threads And Waits - The `source` Variable - Exports And Stale References - Playe
   end
   local function cancel(key) generation[key] = (generation[key] or 0) + 1 end
   ```
-- `GetGameTimer()` is a live millisecond clock, not a per-tick timestamp: two reads in one handler can differ, and a GC pause widens the gap. Never pair or deduplicate events by `GetGameTimer()` equality - compare against a window, or bump a counter once per pass and match that. In-frame CPU budgets: `os.nanotime`/`os.clock`. (verified: offline kill -9 harness, 512 players - 71 of 680 paired trades read different values and duplicated items)
+- `GetGameTimer()` is a live millisecond clock, not a per-tick timestamp: two reads in one handler can differ, and a GC pause widens the gap. Never pair or deduplicate events by `GetGameTimer()` equality - compare against a window, or bump a counter once per pass and match that. In-tick CPU budgets on the server: `os.nanotime`/`os.clock` (client Lua has no `os` table). (verified: offline kill -9 harness, 512 players - 71 of 680 paired trades read different values and duplicated items)
 - CfxLua forces generational GC on every resource's Lua state and collects inside whatever frame allocated, so a major collect can stall svMain 200+ ms mid bulk save (measured 64-120 ms at an ~80 MB heap, 227 ms at 677 MB). No `collectgarbage` tuning removed it - allocate less on bulk paths: reuse encoded rows that did not change, and share methods through one metatable instead of per-object closures (full collect over 2048 player objects: 2.5 ms with closures vs 0.09 ms with a shared table). (verified: `LuaScriptRuntime.h` sets generational mode at state creation, measured on FXServer 35945/37850)
 
 ## The `source` Variable
@@ -42,14 +42,34 @@ Threads And Waits - The `source` Variable - Exports And Stale References - Playe
 
 ## Exports And Stale References
 
-- `exports['resource_name']:method(...)` goes through a runtime proxy, so every call reaches the current code. The gotcha is caching what it returns:
+- `exports['resource_name']:method(...)` goes through a runtime proxy, so calls reach the current code from the tick after a provider restart (except under a `provide` name: `skills/common/resource-lifecycle.md` -> Provide). The gotcha is caching what it returns:
   ```lua
   local ESX = exports['es_extended']:getSharedObject()   -- captured once at load
   ```
   After the provider restarts, `ESX` can still reference the old object/code while the rest of the server uses the new one - re-fetch the shared object instead of trusting a load-time local.
-- Never guard with `if exports['name'] then`: the proxy is never nil, and indexing a method on a provider that has not started (or has no such export) throws `No such export <method> in resource <name>`. Check `GetResourceState('name') == 'started'`, wrap in `pcall(function() return exports['name']:method(...) end)`, or call from that resource's `onResourceStart`/`onServerResourceStart`.
+- Never guard with `if exports['name'] then`: the proxy is never nil, and indexing a method on a provider that has not started (or has no such export) throws `No such export <method> in resource <name>`. Check `GetResourceState('name') == 'started'` (not enough at file level on a joining client, where it is true before the scripts run), wrap in `pcall(function() return exports['name']:method(...) end)`, or call from that resource's `onServerResourceStart` - not `onResourceStart`, where an export you used before the provider's restart is still a dead cached reference (`skills/common/resource-lifecycle.md` -> Restart Order).
 - An export call is not a function call: arguments and results are each msgpack-packed and unpacked, and the provider runs it in a new coroutine. Keep exports out of per-item loops, per-tick paths and `entityCreating` (one export there has visibly slowed a 300-player server's main and sync threads); ask the provider for a batch call, or read once and cache with invalidation. Caching the proxy (`local inventory = exports.ox_inventory` at file top) is safe and saves the lookup - only cached *return values* go stale.
-- Export and funcref returns are packed as `{ fn(...) }` and unpacked with `table.unpack`, so a `nil` first value leaves a hole and can lose the values behind it: return `false, reason`, never `nil, reason`. An error inside an export reaches the caller as a bare `error()` - a blank `SCRIPT ERROR` with no message - while the real message and traceback print under the *provider* resource, so read its console lines instead of debugging the caller. (verified: `scheduler.lua`)
+- Export and funcref returns are packed as `{ fn(...) }` and unpacked with `table.unpack`, so a `nil` first value leaves a hole and can lose the values behind it: return `false, reason`, never `nil, reason` (one table when JavaScript or C# calls it: `skills/common/cross-runtime.md`). An error inside an export before its first yield reaches the caller as a bare `error()` - a blank `SCRIPT ERROR` with no message - while the real message and traceback print under the *provider* resource, so read its console lines instead of debugging the caller; after a yield the message does arrive. (verified: `scheduler.lua`)
+- Call a function another resource gave you the normal way, `handler(...)`: the call waits by itself when the handler yields. Only code that has to pass on every returned value, a leading `nil` included (a callback or RPC library), needs the reference itself. A handler that yields answers with `{ { __cfx_async_retval = fn } }`, so the marker is in `reply[1]`, not in `reply`:
+  ```lua
+  -- Inside a thread or event handler. Raises when the handler fails.
+  local function callKeepingAll(handler, ...)
+      local ref = rawget(handler, "__cfx_functionReference")
+      local reply = msgpack.unpack(Citizen.InvokeFunctionReference(ref, msgpack.pack_args(...)))
+      if type(reply) ~= "table" then error("handler failed", 0) end
+      local later = type(reply[1]) == "table" and rawget(reply[1], "__cfx_async_retval")
+      if later then
+          local result = promise.new()
+          later(function(values, err)
+              if values then result:resolve(values) else result:reject(err or "handler failed") end
+          end)
+          reply = Citizen.Await(result)
+      end
+      local count = 0
+      for index in pairs(reply) do count = math.max(count, index) end
+      return reply, count  -- table.unpack(reply, 1, count)
+  end
+  ```
 - Declare dependencies instead of racing with `Wait`: `skills/common/multi-resource.md` -> Dependencies And Load Order.
 
 ## Players And Identifiers
@@ -60,11 +80,13 @@ Threads And Waits - The `source` Variable - Exports And Stale References - Playe
 - Run ban/whitelist and auth checks during `playerConnecting` through the `deferrals` API (`defer`, `update`, `done` called exactly once - Yield Hazards) for async DB/license lookups, not once the player is in-game. `sv_authMinTrust` is effectively a no-op: FXServer compares it against the *highest* trust among a player's identifiers, and the always-present `ip:` identifier reports trust 5. `sv_authMaxVariance` (1-5, default 5) is the one that matters: compared against the lowest variance, where `license`/`steam` report 1 and `ip` reports 5, so any value below 5 rejects players with no `license`/`steam` identifier. ([Server Commands](https://docs.fivem.net/docs/server-manual/server-commands/), FXServer `InitConnectMethod.cpp`/`EndPointIdentityProvider.cpp`)
 - Server-side player state: `GetPlayerName(source)`, `GetPlayerPed(source)`, `GetPlayerPing(source)`, `DoesPlayerExist(source)` for existence, `GetPlayers()` for connected sources (player state bag API: `skills/common/resource-structure.md`). `GetPlayer(...)` is a framework function (ESX/QBCore/VORP style), not a CFX native - never an existence check in framework-free code.
 - `DoesPlayerExist(id)` proves only that the server still holds a client under that ID: a temporary ID stays valid up to 120 s for a player admitted by deferrals who never finishes joining (Enhanced reports the same for drops during deferrals), and no `playerDropped` fires for them. ESX replaced it with `GetPlayerPing(id) > 0` after it misreported players; for "is this player in game", use the roster below.
-- `GetPlayers()` returns IDs as **strings** (`"7" ~= 7`, and `t["7"]`/`t[7]` are different keys) - `tonumber` each before comparing with `source` or keying a table. Each call costs N+1 native calls plus N new strings, so never poll it on hot paths; keep a roster instead (`playerJoining`'s `source` is the final numeric ID):
+- `GetPlayers()` returns IDs as **strings** (`"7" ~= 7`, and `t["7"]`/`t[7]` are different keys) - `tonumber` each before comparing with `source` or keying a table. Each call costs N+1 native calls plus N new strings, so never poll it on hot paths; keep a roster instead (`playerJoining`'s `source` is the final numeric ID; the existence check covers a player another resource dropped inside the same event, whose `playerDropped` has already run):
   ```lua
   local online = {}
   for _, id in ipairs(GetPlayers()) do online[tonumber(id)] = true end
-  AddEventHandler("playerJoining", function() online[source] = true end)
+  AddEventHandler("playerJoining", function()
+      if DoesPlayerExist(source) then online[source] = true end
+  end)
   AddEventHandler("playerDropped", function() online[source] = nil end)
   ```
 - `playerDropped(reason, resourceName, clientDropReason)` fires before the client is removed, so `GetPlayerName(source)` and identifiers still work until the handler's first yield - read them first. `reason` is free text (empty becomes `"Dropped."`); branch on the numeric `clientDropReason`: `1` resource (`DropPlayer`), `2` client quit, `3` server, `4` replaced by a reconnect, `5`/`6` timed out, `7` shutdown, `8`-`11` and `13` rate-limit kicks (state bag, net event, latent event, command, net game event), `12` too many missed OneSync frames. `resourceName` is the resource that called `DropPlayer`, or an internal `__cfx_internal:*` name.
@@ -74,15 +96,15 @@ Threads And Waits - The `source` Variable - Exports And Stale References - Playe
 ## Convars
 
 - `GetConvar(name, default)` and `GetConvarInt(name, default)` read convars - always pass a default, and read once on load and on a config-reload path, never per frame. ([convars](https://docs.fivem.net/docs/scripting-reference/convars/))
-- Exposure by command: `set name value` is server-side only, clients cannot read or set it; `setr name value` is server replicated, readable by clients via `GetConvar` and changeable only server-side, so anything in `setr` is public to clients; `sets name "value"` is server information, published in `info.json` and the server list - never use it for anything sensitive. In resources `SetConvar`, `SetConvarReplicated` and `SetConvarServerInfo` mirror the three; standard convars work only in server scripts.
+- Exposure by command: `set name value` is server-side only, clients cannot read or set it (unless the name was ever written with `setr`: that flag stays until the server restarts); `setr name value` is server replicated, readable by clients via `GetConvar` and changeable only server-side, so anything in `setr` is public to clients; `sets name "value"` is server information, published in `info.json` and the server list - never use it for anything sensitive. In resources `SetConvar`, `SetConvarReplicated` and `SetConvarServerInfo` mirror the three; standard convars work only in server scripts.
 - Keep secrets (tokens, webhook keys, DB credentials) in server-only `set` convars or env, never in `setr`/`sets` or shared/client files (`skills/common/server-hardening.md` -> Config, Convars, And Secrets).
 
 ## Resource Lifecycle
 
-- `ensure name` starts a stopped resource or restarts a running one - safe to repeat in `server.cfg`, handy as a console reload; `start name` only starts a stopped one. Neither watches for crashes or restarts anything automatically: a script error does not stop a resource, and a stopped resource stays stopped until someone starts it again.
+- `ensure name` starts a stopped resource or restarts a running one - safe to repeat in `server.cfg`, where it never restarts, and handy as a console reload; `start name` only starts a stopped one. Neither watches for crashes or restarts anything automatically: a script error does not stop a resource, and a stopped resource stays stopped until someone starts it again.
 - Load order follows declaration order: declare `dependency`/`dependencies` in `fxmanifest.lua`, and check `GetResourceState` for optional ones instead of guessing with `Wait`.
 - Stopping a resource also stops every resource that declares it as a dependency, and starting it again does **not** bring them back - they stay stopped with their `onResourceStop` already run, so a framework restart leaves dependents down and `restart oxmysql` leaves `es_extended` and everything under it stopped. `ensure` each dependent afterwards, or restart the server (verified: `ResourceDependencyLoader.cpp`).
-- Resource events: `onResourceStart(resource)` (both sides, any resource starting, including this one); `onResourceStarting(resource)` (before start - set up before another resource initializes); `onResourceStop(resourceName)` (both sides, every stopping resource - guard with `if resourceName ~= GetCurrentResourceName() then return end`, using the handler's own parameter name); `onServerResourceStart(resource)`/`onServerResourceStop(resource)` (server-only counterparts of `onClientResourceStart`/`onClientResourceStop`, queued onto a later tick instead of firing immediately like `onResourceStart`, fired for every resource including this one on start - guard with `resource == GetCurrentResourceName()` for your own).
+- Resource events: `onResourceStart(resource)` (server: any resource starting, including this one; client: only resources started after the player joined, so use `onClientResourceStart` for client init); `onResourceStarting(resource)` (before start - set up before another resource initializes); `onResourceStop(resourceName)` (both sides, every stopping resource - guard with `if resourceName ~= GetCurrentResourceName() then return end`, using the handler's own parameter name); `onServerResourceStart(resource)`/`onServerResourceStop(resource)` (server-only counterparts of `onClientResourceStart`/`onClientResourceStop`, queued onto a later tick instead of firing immediately like `onResourceStart`, fired for every resource including this one on start - guard with `resource == GetCurrentResourceName()` for your own).
 - A provider restart leaves callers' cached export results and pending callbacks stale: re-fetch references and clear pending state. See Exports And Stale References and `skills/common/security-performance.md` -> Callback Safety.
 - Degrade cleanly when a dependency is absent: `skills/common/multi-resource.md` -> Failure Handling.
 

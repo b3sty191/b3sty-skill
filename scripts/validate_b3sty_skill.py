@@ -139,7 +139,12 @@ def check_routing_table(skill_text: str, failures: list[str]) -> None:
 # placeholders, event/weapon/component names). Everything else must exist in
 # references/natives/ so a typo or invented native cannot slip into a rule.
 NON_NATIVE_HEX = {"0x7fffffff", "0x1234abcd"}
-NON_NATIVE_NAMES = {"REQUEST_CONTROL_EVENT", "NATIVE_NAME", "SAVE_QUERY", "MAX_SAVE_FAILS"}
+NON_NATIVE_NAMES = {
+    "REQUEST_CONTROL_EVENT", "NATIVE_NAME", "SAVE_QUERY", "MAX_SAVE_FAILS",
+    "INPUT_PUSH_TO_TALK", "ERR_STR_FAILURE",
+    # data_file types
+    "HANDLING_FILE", "VEHICLE_LAYOUTS_FILE", "VEHICLE_METADATA_FILE", "DLC_ITYP_REQUEST",
+}
 NON_NATIVE_PREFIXES = ("WEAPON_", "COMPONENT_", "TXHOST_")
 
 

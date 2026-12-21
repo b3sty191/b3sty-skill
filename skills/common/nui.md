@@ -1,12 +1,14 @@
 # NUI Rules
 
-For in-game browser UI (NUI): HTML/CSS/JS (React, Svelte, Vue, plain JS), `SendNUIMessage`, `RegisterNUICallback`, `SetNuiFocus`, or a `ui_page` in the manifest.
+For in-game browser UI (NUI): HTML/CSS/JS (React, Svelte, Vue, plain JS), `SendNUIMessage`, `RegisterNUICallback`, `SetNuiFocus`, a `ui_page` or `loadscreen` in the manifest, or a DUI (`CreateDui`).
+
+Engine behavior below (verified: `nui-core`, `nui-resources`, citizenfx/fivem 7ed0acb0, Legacy client).
 
 NUI is client-local and never authoritative. Treat the Lua<->browser bridge as one more untrusted boundary; the server stays the source of truth (`skills/common/security-performance.md`).
 
 ## Contents
 
-Bridge Overview, Manifest, Lua To Browser, Browser To Lua, Focus And Input, Message Contracts, Validation, Frontend Hygiene, Performance, Security, Lifecycle And Cleanup, Debugging, Review Questions.
+Bridge Overview, Manifest, Lua To Browser, Browser To Lua, Focus And Input, DUI, Loading Screens, Message Contracts, Validation, Frontend Hygiene, Performance, Security, Lifecycle And Cleanup, Debugging, Review Questions.
 
 ## Bridge Overview
 
@@ -38,6 +40,15 @@ Bridge Overview, Manifest, Lua To Browser, Browser To Lua, Focus And Input, Mess
   ```lua
   SendNUIMessage({ action = "open", items = items, title = "Shop" })
   ```
+- Let the page ask for its first state. Messages sent before its listener exists are gone, and `SendNuiMessage` returning `true` only means valid JSON and an existing frame (`SendNUIMessage` returns nothing). Answer every `ready`, not only the first: a renderer crash reloads all pages while your Lua keeps running.
+  ```lua
+  local isOpen = false
+
+  RegisterNUICallback("ready", function(_, cb)
+      cb({ visible = isOpen })
+  end)
+  ```
+- Never call `SetNuiFocus`, `SetNuiZindex` or `SendNUIMessage` while a client file is still loading (top level): the frame is created after all client files have run, so the calls do nothing. `RegisterNUICallback` at top level is fine.
 - One stable top-level key names the message (`action`, `type`, `event`), not a payload the UI pattern-matches blindly. Send one open/update message and let the UI hold its own state between updates; never resend full data per frame.
 - JSON drops functions, userdata, CfxLua vectors (`vector3` etc.) and cyclic tables: convert vectors to `{ x = v.x, y = v.y, z = v.z }`. Entity handles are client-local integers meaningless in the browser - send display data or a server-issued ID. Plain numbers, strings, booleans, arrays, tables only.
 
@@ -52,21 +63,43 @@ Bridge Overview, Manifest, Lua To Browser, Browser To Lua, Focus And Input, Mess
   });
   const data = await res.json();
   ```
-- Lua handles it with `RegisterNUICallback(name, cb)` (alias `RegisterNuiCallback`):
+- Send JSON with `POST`. The body is always parsed as JSON whatever the `Content-Type`; form data (`$.post(url, { id: 1 })`) or plain text never reaches Lua, prints nothing and gets no reply. An empty body or another method gives `data == nil`.
+- Lua handles it with `RegisterNUICallback(name, cb)`:
   ```lua
   RegisterNUICallback("selectItem", function(data, cb)
       -- validate data, do client-side UX, then forward to a :server: event
       cb({ ok = true })
   end)
   ```
+- Register each name once. `RegisterNuiCallback` is not an alias: with it a second registration of a name is silently ignored, while `RegisterNUICallback` runs every handler registered under that name on each request.
+- `RegisterRawNuiCallback(name, function(req, cb) end)` gives `req.method`, `req.path`, `req.headers`, `req.body` (unparsed) and `req.resource`, the calling resource's name or nil for other pages. Reply with one table whose `body` is a string: `cb({ status = 200, headers = { ["content-type"] = "text/plain" }, body = "ok" })`.
 - NUI callback strict mode (manifest `nui_callback_strict_mode`) lets only the registering resource's own NUI call its callbacks. It is **on by default on FiveM for GTAV Enhanced** and off on Legacy (`nui_callback_strict_mode 'true'` opts in). A blocked call still resolves the `fetch`, with `response.ok == false` and an empty body so `response.json()` throws: HTTP 403 and nothing in the console on Enhanced (check the Network tab in the NUI dev tools), HTTP 404 plus a console line on Legacy. A UI that calls another resource's callback (an inventory UI calling a shop's) breaks there: move the shared logic into an export of the provider and register a proxy callback in the consumer instead of opting out ([NUI callbacks](https://docs.fivem.net/docs/scripting-manual/nui-development/nui-callbacks/), checked 2026-11-30).
-- `cb` resolves that `fetch`: call it exactly once per request, always with an explicit object (`cb({ ok = true })`) even when there is nothing to return, so the promise resolves cleanly. Forgetting it times the request out and rejects the `fetch` with an error (wrap `fetch` in try/catch in the bridge helper); calling it twice is undefined.
+- On Legacy only the exact value `'true'` turns strict mode on, and only in a resource with a `ui_page`. Keep the resource name lower case: names are compared case-sensitively with the page's host, which browsers lower-case (inferred), so `MyShop` blocks its own page.
+- `cb` resolves that `fetch`: call it exactly once per request, always with an explicit object (`cb({ ok = true })`) even when there is nothing to return, so the promise resolves cleanly. Pass exactly one argument: `cb()` and `cb(a, b)` send no reply at all. The bridge has no timeout, so a forgotten `cb` can leave the `fetch` pending: use an `AbortController` timeout and try/catch in the bridge helper. Calling it twice is undefined.
 
 ## Focus And Input
 
-- `SetNuiFocus(hasFocus, hasCursor)`: `hasFocus = true` gives the page input focus, `hasCursor = true` shows the cursor. Clickable menu: `SetNuiFocus(true, true)`; text prompt: `SetNuiFocus(true, false)` - keyboard focus, no cursor.
-- `SetNuiFocusKeepInput(true)` keeps keyboard and mouse controls reaching the game while NUI has focus (HUDs, chat-style overlays); block unwanted ones with `DisableControlAction` each frame. Call `SetNuiFocusKeepInput(false)` on close to restore the default (focused NUI captures input), or the next focused UI leaks input to the game.
-- Focus is a toggle: set on open, clear on close, never every frame. `SetNuiFocus(false, false)` returns input to the game; a stuck cursor after close is almost always a missing one there.
+- `SetNuiFocus(hasFocus, hasCursor)`: `hasFocus = true` gives the page input focus, `hasCursor = true` shows the cursor. Clickable menu: `SetNuiFocus(true, true)`; text prompt: `SetNuiFocus(true, false)` - keyboard focus, no cursor. `SetNuiFocus(false, true)` shows a cursor that cannot click.
+- `SetNuiFocusKeepInput(true)` keeps keyboard and mouse controls reaching the game while NUI has focus (HUDs, chat-style overlays); block unwanted ones with `DisableControlAction` each frame. The setting is stored per resource and acts only while that resource holds focus or cursor, but then for every focused UI. Call `SetNuiFocusKeepInput(false)` on close, or your own next focus leaks input to the game.
+- Focus is one vote per resource: set on open, clear on close, never every frame. `SetNuiFocus(false, false)` removes only your own vote, and input returns to the game when no resource votes; a stuck cursor means the resource that took focus never released it.
+- Track your own open state. `IsNuiFocused()` is true for any resource's focus and while the loading screen is up.
+- Do not rely on one `SetNuiZindex` call: every `SetNuiFocus(true, ...)` from any resource renumbers all frames and puts the caller on top at 99999.
+
+## DUI
+
+- Open a full URL: `https://cfx-nui-<resource>/page.html`. `CreateDui` and `SetDuiUrl` put `https://` before anything that is not http, https, nui or about, so relative paths and `data:` URLs break; `file://` ends the client with a fatal error.
+- Wait for the page, not the object. Until `IsDuiAvailable(dui)` is true, `SetDuiUrl` and `SendDuiMessage` are dropped silently; after that the page may still be loading, so let it call a `ready` callback.
+- `GetParentResourceName()` does not exist in a DUI page or in an iframe inside your page: pass the resource name in the URL.
+- Each DUI is a whole browser drawn at the monitor refresh rate even when nobody sees it. Destroy it once when the player leaves: any later use of the object raises `invalid handle`. Stopping the creating resource destroys its DUIs.
+- Keep width and height within 1 to 16384. Outside that `CreateDui` still returns an object, but `GetDuiHandle` is `""`; never bind that handle, it is not checked.
+- FiveM only: `CreateRuntimeTextureFromDuiHandle` returns 0 when the texture name already exists in that TXD. Change the page with `SetDuiUrl` instead of rebinding. RedM lacks this native.
+- Send `SendDuiMouseMove` in DUI pixels before each `SendDuiMouseDown`/`SendDuiMouseUp`: moves outside the size are ignored and the click lands at the old point. `SendDuiMouseWheel` takes deltaY first.
+
+## Loading Screens
+
+- With `loadscreen_manual_shutdown`, call `ShutdownLoadingScreenNui()`; `ShutdownLoadingScreen()` no longer closes the page, which keeps input focus until then. Without it the page is gone once the session has loaded.
+- `loadscreen_manual_shutdown` and `loadscreen_cursor` count when present, even as `'no'`: delete the line to turn them off.
+- Start only one resource with `loadscreen`: with several, which one shows is not defined.
 
 ## Message Contracts
 
@@ -101,9 +134,12 @@ end)
 ## Frontend Hygiene
 
 - One bridge module owns `window.addEventListener("message")` and the `fetch` helper, keeping message names in one place.
-- Queue messages arriving before mount and flush on mount, so an early `SendNUIMessage` is not lost.
+- Add the listener before the framework mounts and queue until mount, so an early message is not lost.
 - Build to a static bundle in `web/dist`; no dev server at runtime. Keep it small and framework-light where it fits: b3sty prefers direct, readable UI code over heavy frameworks for small UIs.
-- Avoid render loops from handlers that post straight back to Lua; debounce rapid updates.
+- Avoid render loops from handlers that post straight back to Lua.
+- Keep slow remote assets out of the initial HTML: the frame stays invisible until its `load` event, while scripts and focus already work.
+- Build dialogs in HTML; `window.open` and `target="_blank"` are cancelled. Open links with `window.invokeNative("openUrl", "https://...")`, which asks the player first for most hosts.
+- `localStorage` is kept per server and page origin and survives restarts. Renaming the resource or a new server licence key starts it empty.
 
 ## Performance
 
@@ -115,7 +151,7 @@ end)
 
 - NUI is client-local and client-editable: display and UX, not authority.
 - **XSS**: any string another player can influence (player names, chat, notes, item labels, shop names) is an XSS payload on the victim's screen. Framework interpolation (React/Svelte `{value}`, Vue `{{ value }}`) escapes it as text; `innerHTML`, `insertAdjacentHTML`, `document.write`, `{@html}`, `v-html` are the sinks that execute it. Never feed player-controlled data to a raw-HTML sink; if rich text is unavoidable, sanitize with a vetted library and a strict allowlist.
-- XSS in CEF is not "just UI": injected script can call every `RegisterNUICallback` as the victim player, so a rendering sink is full compromise of that player's client-side surface.
+- XSS in CEF is not "just UI": injected script can call every `RegisterNUICallback` as the victim player, the callbacks of every other resource without strict mode, and `window.invokeNative`, which can even close the game, so a rendering sink is full compromise of that player's client-side surface.
 - Validate the scheme of dynamic `href`/`src` (`https:`/`nui:` only); a `javascript:` URL executes on click. Build `nui://` asset paths from a restricted character set so a crafted name cannot traverse (`../`) out of the folder.
 - Bound player-controlled string length before rendering; one giant value can freeze or break the HUD.
 - Ship all JS/CSS in the local bundle, never loading remote scripts at runtime - a compromised CDN becomes code in every player's NUI. Remote image URLs from data are a tracking/bandwidth vector: allowlist hosts or proxy them, with an `onerror` fallback.
@@ -125,15 +161,15 @@ end)
 
 ## Lifecycle And Cleanup
 
-- Clear NUI focus (`SetNuiFocus(false, false)`) on UI close, player drop, and resource stop.
+- Clear NUI focus (`SetNuiFocus(false, false)`) on UI close and in `onResourceStop`. The client drops a stopped resource's focus, page and DUIs by itself, but only your call hands the keyboard back to a UI underneath (inferred from the root page's focus stack).
 - Send a teardown message (`{ action = "close" }`) so the framework unmounts and stops timers/listeners; on resource stop remove the handlers, threads, and local state that fed the UI.
 - A hidden-but-persistent UI prefers hide over destroy for fast re-open, but still stops per-frame work while hidden.
 
 ## Debugging
 
-- Browser devtools console and network tab show JS errors and failed `fetch` calls; Lua logs cannot see a JS exception.
+- Open devtools with `nui_devtools` in F8, or `nui_devtools <GetDuiHandle text>` for a DUI; the console and network tab show JS errors and failed `fetch` calls. Page console output with file and line also appears in F8 as `script:<resource>:nui`.
 - Blank UI or 404 assets: check `ui_page` and every referenced file in `fxmanifest.lua` `files`.
-- Failed or hanging `fetch`: the URL matches the `RegisterNUICallback` name exactly, `cb` is called once with JSON-encodable data, and `GetParentResourceName()` resolves to the running resource name.
+- `fetch` answers 404 at once: no callback has that name (if `shop/buy` is not registered, `shop` is tried) or strict mode blocked it. It hangs: the body is not JSON, the handler failed before `cb`, or `cb` did not get one argument.
 - Full flow: `skills/common/debugging.md` -> NUI Debugging.
 
 ## Review Questions

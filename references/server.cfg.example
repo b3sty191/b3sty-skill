@@ -4,8 +4,9 @@
 # skills/common/networking.md -> Entity Ownership.
 # Never put a semicolon in comments - FXServer splits commands on semicolons (outside
 # double quotes) before it strips comments, so the rest of the line runs as a command.
-# Put 'exec secrets.cfg' (and all set/setr convars) near the top of server.cfg,
-# before any ensure/start line - resources read convars when they start.
+# Keep 'exec secrets.cfg' and all set/setr convars together near the top. Their order against
+# ensure lines does not matter - FXServer loads set/setr values before the first resource starts -
+# but add_convar_permission lines must stand above every ensure.
 # Convar reference: https://docs.fivem.net/docs/server-manual/server-commands/
 
 ## Secrets - real values live only in secrets.cfg (gitignored), never here.

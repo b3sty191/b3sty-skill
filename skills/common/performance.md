@@ -16,7 +16,7 @@ CPU hot paths, caches and indexes, staged waits, lifecycle cleanup, and keeping 
 - Lookups: build reverse indexes once for large config lists (`Items["INDEX"][name] = index`, same for `Jobs` and `Weapons`) - O(1) maps instead of loops scanning for one entry by name, ID, hash, or source.
 - Require only the config modules the current script uses.
 - Keep hot-loop payloads and state-bag data small (`skills/common/network-performance.md`).
-- `GetGamePool('CVehicle')` (and `CPed`, `CObject`, `CPickup`) walks the whole pool: never per frame - scan on a slow timer, or track only entities you created or that entered a zone.
+- `GetGamePool('CVehicle')` (and `CPed`, `CObject`, `CNetObject`, client-only `CPickup`; other names raise an error on the client and return an empty list on the server) walks the whole pool: never per frame - scan on a slow timer, or track only entities you created or that entered a zone.
 - No allocation in per-frame loops: no new tables, closures, string concatenation, or `json.encode` per iteration; reuse a table or rebuild only on change.
 - CfxLua memory: table slots are 32 bytes (2x stock Lua) - 1024 `{x=, y=, z=}` take ~287 KB, 1024 `vector3` only the ~33 KB array (stored inline). Tables never shrink: replace one that spiked. Pre-size with `table.create(narr, nhash)`. `s = s .. x` in a loop is quadratic (1M appends: 19.6 s vs 23.7 ms with `table.concat`).
 - Resolve hashes once: backtick literals or `joaat` at load time, never `GetHashKey` inside a loop.

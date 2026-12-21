@@ -1,5 +1,37 @@
 # Changelog
 
+## 2026-12-22 - Client side, voice, colshapes and server natives, read from the FXServer source
+
+### What this update helps with
+
+The FiveM/RedM source (citizenfx/fivem `7ed0acb0`) was read again, this time the parts no rule covered: 371 facts, each tied to a quoted source line and then checked by a second reader against the code. What a script author can use became rules; steps the source cannot prove say "inferred".
+
+**Rules that were wrong and produced broken code:**
+- After a provider restarts, calling its exports from `onResourceStart` hits the dead instance and errors. Use `onServerResourceStart` (`runtime.md`).
+- Client `onResourceStart` does not fire for a joining player. Client init belongs in `onClientResourceStart`.
+- The client guard `source ~= 65535` threw away every latent event: their `source` is `0` (`security-performance.md`).
+- `RegisterNuiCallback` is not an alias of `RegisterNUICallback`, a missing `cb` does not time out, and `cb()` without an argument sends no reply (`nui.md`).
+- `SaveResourceFile` does not reject `..` in the file name and returns `false`, not nil, when refused (`server-hardening.md`).
+- `set` does not make a former `setr` convar private again, and convars are loaded before the first `ensure` whatever the order in `server.cfg`.
+- `playerLeftScope` does not fire on disconnect, `entityRemoved` also fires for a cancelled creation, and `playerJoining` can arrive after `playerDropped` (`networking.md`, `runtime.md`).
+- `restricted` on a client command is enforced. `stream/` files download on first use, and two files with one base name collapse into one.
+- BOOL natives return real booleans in a resource with `use_experimental_fxv2_oal`, so `== 1` fails there (`native-usage.md`).
+- RedM: server-side health is always `0`, not sometimes; server `CreatePed` does not create a ped; `weaponDamageEvent` has no `willKill`.
+
+**New rule files, opened only when the task touches them:**
+- `voice`: channels, targets, overrides, what a voice reconnect loses, radio and phone.
+- `colshape`: the zone natives added in 2026, with enter/leave traps and a server example.
+- `events`: when each platform event fires, what `CancelEvent` really stops, one table for all of them.
+- `net-events`: events that are lost, late or overtaken; latent events; size limits.
+- `server-natives`: which setters run on the server and which only ask a client; getters that mislead.
+- `resource-lifecycle`: restart order, `provide`, manifest globs, convars, command name conflicts.
+- `http-files`: `PerformHttpRequest` without a dependable timeout, `SetHttpHandler`, saving files safely.
+- `cross-runtime`: what a value becomes between Lua, JavaScript and C#.
+- `client-runtime`, `client-sync`, `runtime-assets`: start order, client KVP, resmon; entities, ownership and state bags seen from a client; textures, timecycle and submixes that outlive a resource.
+- `skills/fivem/vehicles-peds.md`: handling, wheels, gears, fuel, health configs.
+
+**Passing on every returned value.** `runtime.md` said that values behind a leading `nil` get lost, but not how a callback library can keep them. It now has a tested function for that, including handlers that yield.
+
 ## 2026-12-16 - Five wrong rules fixed, an admin example that let anyone give items, CfxLua facts checked at source
 
 ### What this update helps with

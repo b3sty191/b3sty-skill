@@ -95,7 +95,7 @@ MySQL.insert.await("INSERT INTO logs (item) VALUES (?)", { item })
   - Cap rows per statement in gameplay-time lanes (about 16): parameter binding runs on svMain, ~29 us per row at 2048 players.
 - Do not build every player's save row in one frame: at 2048 players that was a 222 ms svMain frame; 150 players per frame with `Wait(0)` between chunks cut the worst frame to 69 ms (wall time 0.36 s -> 0.86 s). Prefer a time budget (~8 ms per frame) measured with `os.nanotime` over a fixed count (verified: 2048-player save waves).
 - Calling oxmysql (or any JS resource) from Lua packs the arguments with msgpack on svMain before the query exists: ~31 ms of a ~45-50 ms save burst at 2048 players, of which 15.7 ms was packing 3.8 MB of rows inside the JS `msgpack.js`. Split large parameter arrays across frames; this cost never shows up as database time (verified: measured benchmark, 2048 players).
-- Server `SetResourceKvp*`/`DeleteResourceKvp` fsync the WAL on every call (~0.6 ms each, so 500 writes in a loop stall the tick ~300 ms). For bulk writes use the `*NoSync` variants plus one `FlushResourceKvp()`; NoSync data survives `kill -9` but not power loss before that flush (verified: `ServerKVScriptFunctions.cpp`, FXServer 35945).
+- Server `SetResourceKvp*`/`DeleteResourceKvp` fsync the WAL on every call (~0.6 ms each, so 500 writes in a loop stall the tick ~300 ms). For bulk writes use the `*NoSync` variants plus one `FlushResourceKvp()` (client KVP differs: `skills/common/client-runtime.md`); NoSync data survives `kill -9` but not power loss before that flush (verified: `ServerKVScriptFunctions.cpp`, FXServer 35945).
 
 ## Error Handling And Logging
 

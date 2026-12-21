@@ -14,7 +14,7 @@
 - Addon globs (`addons/**/*client*.lua`, `addons/**/*server*.lua`) when the resource is intentionally extensible.
 - Keep config files in `files` when clients must access them.
 - Browser UI: declare `ui_page` and list every browser asset in `files`; bridge mechanics (focus, callbacks, message contracts) are in `skills/common/nui.md`.
-- Load order and `ensure`/`start` semantics: `skills/common/runtime.md` -> Resource Lifecycle, `skills/common/multi-resource.md` -> Dependencies And Load Order.
+- Load order and `ensure`/`start` semantics: `skills/common/runtime.md` -> Resource Lifecycle, `skills/common/resource-lifecycle.md`, `skills/common/multi-resource.md` -> Dependencies And Load Order.
 
 ## Server Logic
 

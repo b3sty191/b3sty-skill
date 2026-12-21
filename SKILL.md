@@ -44,11 +44,19 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | fxserver | `fxmanifest.lua`, resource layout, load order, dependency list, UI files |
 | style | full style, formatting, CfxLua rules |
 | resource-structure | shared client/server/config/event/state structure |
+| events | which event to use and when it fires: event order, `CancelEvent`, `playerJoining`, `playerDropped`, scope events, `entityCreating`, `entityRemoved`, `onResourceStart`, `gameEventTriggered`, chat hooks and modes |
+| net-events | events that are lost, late or out of order: after a resource restart, while joining, after `playerDropped`, latent events and `bps`, size limits, "not safe for net" |
 | networking | OneSync: networked entities, net IDs vs handles, entity ownership, routing buckets/instances, broadcasts, player scope, entity lifecycle events, built-in client events |
 | network-performance | bandwidth, event spam, `-1` broadcasts, latent events, payload size, repeated full fetches, snapshot-then-deltas, state bag cost, network overflow kicks |
+| server-natives | server-side natives: `SetEntityCoords`, `SetPedArmour`, `CreateVehicle`, `CreatePed`, `GetEntitySpeed`, `GetGamePool` and others that return 0 or do nothing, forwarded or run on the server, `server_only` |
+| client-sync | OneSync seen from client scripts: when an entity exists, ownership and migration, state bag handlers and replicated writes, key mapping storage |
+| client-runtime | client script start on join, `onClientResourceStart`, client KVP and saved settings, resmon numbers, missing `os` functions, script crashes and deadloops |
 | nui | in-game browser UI (HTML/CSS/JS, React/Svelte/Vue), `SendNUIMessage`, `RegisterNUICallback`, `SetNuiFocus`, `ui_page`, JSON contracts, frontend hygiene, XSS |
 | runtime | threads/waits, the `source` variable, exports and stale references, identifiers, convars, resource lifecycle, yield hazards, game-build gating |
 | database | SQL, OxMySQL/mysql-async, schema, transactions, migrations, dirty saves, persisted state |
+| resource-lifecycle | `restart`/`ensure` order, `onServerResourceStart`, dead export after a provider restart, `refresh`, `provide`, manifest globs, script not loading, convar order, `setr`, command name conflicts |
+| http-files | `PerformHttpRequest`, webhooks, REST calls, timeouts, `SetHttpHandler`, `SaveResourceFile`, `LoadResourceFile`, `io`/`os` files, JSON storage, `files {}` leaking server code |
+| cross-runtime | Lua with a JavaScript/TypeScript or C# resource: exports, `Promise`, `async`, `undefined`/`null`/`nil`, number and table conversion, `vector3` in JS |
 | native-rules | natives, entities, weapons, ammo, vehicles, horses, peds, blips, props, routing buckets (plus the game rules) |
 | native-usage | native reference entry -> Lua call: name conversion, `Citizen.InvokeNative` by hash, out-pointer params, RDR3 struct args, build gates, confidence policy |
 | debugging | diagnosis, reproduction, traces, NUI errors, database failures, native bugs, load order, performance investigation (plus `memory/`) |
@@ -56,6 +64,9 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | ox-lib | resource already uses ox_lib, or the user explicitly accepts adding it |
 | ox-ecosystem | ox_inventory (items, stashes, shops, `registerHook` dupe prevention), ox_target (options re-validated server-side) |
 | input | player input: rebindable keybinds (`RegisterKeyMapping`), control checks and polling cost, disabling controls, RedM prompts |
+| voice | Mumble voice, radio, phone calls, proximity, whisper/shout, mute, channels and targets, submix, `mumbleConnected`, `voice_*` convars, external voice server |
+| colshape | `CreateColshape*`, `onColshapeEnter`/`onColshapeExit`, server-side zones, safe zones, trigger areas, polygon zones |
+| runtime-assets | client objects that leak or collide: runtime textures, `AddReplaceTexture`, minimap overlays, audio submixes, timecycle, water, text entries, raw keys |
 | streaming | `stream/` assets, `data_file` metas, runtime model/dict requests with a timeout |
 | locale | translatable text: ox_lib locale or shared locale table, keys over hardcoded strings, placeholders, missing keys |
 | operations | live server: saving before a txAdmin scheduled restart, admin-action events, performance budgets |
@@ -63,6 +74,7 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 | asset-protection | selling or distributing a resource: CFX Asset Escrow, `escrow_ignore`, server-side value, secret hygiene |
 | fxserver-components | C++ server components added to an official artifact via `components.json`: portability, build pins, never replace `citizen-server-impl`, hooks (`OnServerCreate` order, `OnBeforeStart` gate, export attribution), the txAdmin host process |
 | `skills/fivem/rules.md`, `skills/redm/rules.md` | game-specific resource, or shared behavior might differ |
+| `skills/fivem/vehicles-peds.md` | FiveM vehicles, wheels, gears, handling fields, fuel, dashboard, ped health configs, clothing collections, weapon recoil and damage modifiers, `GetGamePool` |
 | `skills/redm/vorp.md` | VORP server (`vorp_core`, `vorp_inventory`): users and character snapshots, currency, `Core.Callback`, notifications, state bags, inventory export signatures and traps, usable items, context menus |
 | `references/server.cfg.example` | setting up or reviewing `server.cfg` |
 | `references/audit-findings-schema.md` | writing or validating `findings.json` for a review-mode full audit |
@@ -83,7 +95,7 @@ Every task, unless the task says otherwise.
 
 **CfxLua** - Supported compound operators (`+=`, `-=`, `*=`, `/=`, `<<=`, `>>=`, `&=`, `|=`, `^=`) are fine when clearer; `^=` is bitwise XOR (`x = x ~ y`), not power. Never `++`/`--`. CfxLua-only: never in standard Lua or standalone Lua tooling.
 
-**Natives** - Docs name `GET_ENTITY_HEALTH` -> Lua global `GetEntityHealth`; leading-underscore names drop the underscore; hash-only natives use `Citizen.InvokeNative(hash, ...)` with a `--[[NAME]]` comment. BOOL from named natives and bare `Citizen.InvokeNative` is `1`/`false`, never `true` - test with `if`/`not`, never `== true`. Append `Citizen.ResultAsInteger()` to int-returning hash calls so a real `0` is not `false`; under it a BOOL is `1`/`0` and `0` is truthy, so compare `~= 0`. Float params must be float-subtype numbers in named and hash calls alike (`SetEntityHeading(ped, 90)` is broken) - write `1.0`, coerce computed values with `+ 0.0`. Prefer hash constants via backtick literals or `joaat`; compare hashes to hashes, never to hex strings. Out params, marshalling, RDR3 structs, builds, confidence: `skills/common/native-usage.md`.
+**Natives** - Docs name `GET_ENTITY_HEALTH` -> Lua global `GetEntityHealth`; leading-underscore names drop the underscore; hash-only natives use `Citizen.InvokeNative(hash, ...)` with a `--[[NAME]]` comment. BOOL from named natives and bare `Citizen.InvokeNative` is `1`/`false` (a real boolean only with `use_experimental_fxv2_oal`) - test with `if`/`not`, never `== true` or `== 1`. Append `Citizen.ResultAsInteger()` to int-returning hash calls so a real `0` is not `false`; under it a BOOL is `1`/`0` and `0` is truthy, so compare `~= 0`. Float params must be float-subtype numbers in named and hash calls alike (`SetEntityHeading(ped, 90)` is broken) - write `1.0`, coerce computed values with `+ 0.0`. Prefer hash constants via backtick literals or `joaat`; compare hashes to hashes, never to hex strings. Out params, marshalling, RDR3 structs, builds, confidence: `skills/common/native-usage.md`.
 
 **Config** - Small/shared config in `config.lua`; large datasets split into `configs/*.lua`, each returning a table. Load a split config only in the script that uses it; no eager aggregators. Stock CfxLua `require` cannot load resource files - use ox_lib's `require` when the resource already loads ox_lib, otherwise the cached loader in `skills/common/style.md` -> Lua Style (client reads need `files`).
 

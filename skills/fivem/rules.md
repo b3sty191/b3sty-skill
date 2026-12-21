@@ -50,7 +50,7 @@ Check these before shipping or porting a resource to Enhanced ([Legacy vs Enhanc
 - OneSync big mode is the only mode, so player connect/disconnect events reach a client only for players in its range. State bag callbacks fire only while the entity exists, and values replicate only when explicitly set.
 - Entity lockdown gains a `full` mode that also blocks client-created dummy objects.
 - OneSync sync rate is set by `sv_syncTickRate` (default 60, range 1-120), replacing `sv_useAccurateSends`; the Legacy pass timing in `skills/common/network-performance.md` -> OneSync Send Cadence does not apply.
-- Not yet on Enhanced or changed: Asset Escrow is not implemented, KVP files must be migrated (`citizenfx/kvdb-migrator`), Mono is replaced by .NET 10, resources can no longer be builders, and Mumble voice is deprecated.
+- Not yet on Enhanced or changed: Asset Escrow is not implemented, KVP files must be migrated (`citizenfx/kvdb-migrator`), Mono is replaced by .NET 10, resources can no longer be builders, and Mumble voice is deprecated and works only with `setr sv_mumble true` (`skills/common/voice.md` -> Enhanced).
 
 ## Compatibility Checks
 
