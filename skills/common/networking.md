@@ -27,7 +27,7 @@ Sides And Authority - Handles And Net IDs - Entity Ownership - Routing Buckets -
 
 ## Entity Ownership
 
-- An entity has an owning client whenever one is in scope: `NetworkGetEntityOwner(entity)` gives that player's server ID, or `-1` when none owns it (server-owned/orphaned) - handle `-1` before treating it as a player. ([NetworkGetEntityOwner](https://docs.fivem.net/natives/?_0x526FEE31))
+- An entity has an owning client whenever one is in scope: on the server `NetworkGetEntityOwner(entity)` gives that player's server ID, or `-1` when none owns it (server-owned/orphaned) - handle `-1` before treating it as a player. On a client it gives a player index instead (`skills/common/client-sync.md` -> Ownership). ([NetworkGetEntityOwner](https://docs.fivem.net/natives/?_0x526FEE31))
 - Ownership migrates on scope loss or engine rebalance; the creator does not stay owner.
 - Write to a networked entity from its owner, or request it there; the server can also set state via its OneSync native subset.
 - The server, not the momentary owner, decides deletion, locking, damage eligibility and other ownership outcomes - validate valuable entity actions against a server registry, never a client claim.
@@ -36,7 +36,7 @@ Sides And Authority - Handles And Net IDs - Entity Ownership - Routing Buckets -
 
 ## Routing Buckets
 
-- Buckets (dimensions/instances) partition the world: different buckets cannot see or interact. Default `0`; read with `GetPlayerRoutingBucket(player)`/`GetEntityRoutingBucket(entity)`.
+- Buckets (dimensions/instances) partition the world: different buckets cannot see or interact, but built-in voice ignores buckets (`skills/common/voice.md`). Default `0`; read with `GetPlayerRoutingBucket(player)`/`GetEntityRoutingBucket(entity)`. Server colshapes ignore buckets (`skills/common/colshape.md` -> Which Entities Trigger).
 - Move the player and their relevant entities together into an instance:
   ```lua
   SetPlayerRoutingBucket(player, bucket)
@@ -67,23 +67,23 @@ Sides And Authority - Handles And Net IDs - Entity Ownership - Routing Buckets -
 
 - A client only receives data for entities in its scope.
 - Default culling radius is 424 m, measured in 2D (XY) - a helicopter 1 km straight overhead still counts as near. Priority: `SetEntityDistanceCullingRadius` (per entity, unvalidated) > `SetPlayerCullingRadius` (per player, `0` = default) > 424 m, and only while `onesync_distanceCulling` is on (the default). Cost grows with r²: 424 -> 600 m is about twice the area. (verified: ServerGameState.cpp / ServerGameState_Scripting.cpp, FXServer 35945)
-- Player slots per client are fixed: at most 128 other players on FiveM, 32 on RedM. Once full, a further in-scope player is never created there - invisible, no error, cap not raisable server-side. In crowds shrink that player's `SetPlayerCullingRadius` so the nearest players take the slots. (verified: ServerGameState.cpp, FXServer 35945)
-- `playerEnteredScope`/`playerLeftScope` pass `data` with string fields `data["for"]` (whose scope changed) and `data.player` (who entered/left): `for` is a Lua keyword, so bracket access, and `tonumber(...)` before comparing with server IDs. They cost more as player count grows (the docs discourage them) - prefer state bags for scoped replication, never authority.
+- Player slots per client are fixed: at most 127 other players on FiveM, 30 on RedM. Once full, a further in-scope player is never created there - invisible, no error, cap not raisable server-side. In crowds shrink that player's `SetPlayerCullingRadius` so the nearest players take the slots. (verified: ServerGameState.cpp, FXServer 35945)
+- `playerEnteredScope`/`playerLeftScope` pass `data` with string fields `data["for"]` (whose scope changed) and `data.player` (who entered/left; `playerLeftScope` does not fire on disconnect, clean up in `playerDropped`): `for` is a Lua keyword, so bracket access, and `tonumber(...)` before comparing with server IDs. They cost more as player count grows (the docs discourage them) - prefer state bags for scoped replication, never authority.
 - Scope events are informational; re-validate any position, distance or "is near" claim server-side before valuable outcomes.
 
 ## Entity Lifecycle Events
 
-- `entityCreating(handle)` fires server-side before a networked entity replicates; `CancelEvent()` prevents creation - the gate for rejecting client-spawned entities you do not want. ([server-events](https://docs.fivem.net/docs/scripting-reference/events/server-events/))
+- `entityCreating(handle)` fires server-side before a networked entity replicates; `CancelEvent()` prevents creation (except for player peds, which also raise it) - the gate for rejecting client-spawned entities you do not want. ([server-events](https://docs.fivem.net/docs/scripting-reference/events/server-events/))
 - Model data may be missing then (`memory/common/native-bugs.md`): never reject solely because `GetEntityModel` returns `0` - combine type/source/routing-bucket checks at creation with a later model recheck.
-- `entityCreated(handle)` fires once the entity exists and is replicated: model-dependent checks go there. `entityRemoved(entity)` fires on deletion.
+- `entityCreated(handle)` fires once the entity exists and is replicated: model-dependent checks go there. `entityRemoved(entity)` fires on deletion, also for an entity whose `entityCreating` was cancelled (`skills/common/events.md` -> Entities).
 - Never yield in `entityCreating`: creation waits on the handler, so long work can time out or stall replication - move heavy work to a thread keyed by the handle. (Canceling population-created entities may re-fire it as the game repopulates.)
 
 ## Built-in Client Events
 
 Game/client-to-server events, part of FiveM/OneSync ([server-events](https://docs.fivem.net/docs/scripting-reference/events/server-events/)) and client-callable, so every one is untrusted input. Full hardening (validation, rate-limit, cancel nuance, logging): `skills/common/client-input-validation.md` -> Built-in Client Events.
 
-- `weaponDamageEvent(sender, data)` — client-reported damage: `data.weaponType`, `data.weaponDamage`, `data.hitGlobalId(s)`, `data.willKill`, `data.silenced`, etc. `data.weaponType` is unsigned 32-bit while `GetHashKey`/backticks are signed (citizenfx/fivem#3827: `2982836145` vs `-1312131151` for `weapon_rpg`) - normalize: `local h = data.weaponType; if h > 0x7FFFFFFF then h = h - 0x100000000 end`. Validate against server-side weapon/entity state, not the field.
-- `weaponDamageEvent` traps: `data.weaponDamage` is `0` unless `overrideDefaultDamage` is set, so it is not the damage dealt; `data.hitComponent` is parsed only when `data.damageType >= 2` (ped hits) - type 0/1 carry `localPos` instead - and RedM's event has no `hitComponent` field. (verified: ServerGameState.cpp FIVE and RDR3 parsers, FXServer 35945)
+- `weaponDamageEvent(sender, data)` — client-reported damage: `data.weaponType`, `data.weaponDamage`, `data.hitGlobalId(s)`, `data.willKill` (FiveM only), `data.silenced`, etc. `data.weaponType` is unsigned 32-bit while `GetHashKey`/backticks are signed (citizenfx/fivem#3827: `2982836145` vs `-1312131151` for `weapon_rpg`) - normalize: `local h = data.weaponType; if h > 0x7FFFFFFF then h = h - 0x100000000 end`. Validate against server-side weapon/entity state, not the field.
+- `weaponDamageEvent` traps: `data.weaponDamage` is `0` unless `overrideDefaultDamage` is set, so it is not the damage dealt; `data.hitComponent` is parsed only when `data.damageType >= 2` (ped hits) - type 0/1 carry `localPos` instead - and RedM's event has no `hitComponent` or `willKill` field (its kill hint is `data.f184 == 1`, set only when `data.damageType == 3`). (verified: ServerGameState.cpp FIVE and RDR3 parsers, FXServer 35945)
 - `startProjectileEvent(sender, data)` — projectile/thrown creation; validate `weaponHash`, `projectileHash`, owner, origin.
 - `ptFxEvent(sender, data)` (FiveM only) — particle playback; cheap to abuse, so rate-limit and bound where it can grief or reveal state.
 - `removeAllWeaponsEvent(sender, data)` (FiveM only) — `data.pedId` is the net ID of a ped owned by *another* player (it fires because the sender does not own it). Resolve with `NetworkGetEntityFromNetworkId(data.pedId)` and `CancelEvent()` unless a server-authorized flow (e.g. ACE-gated police/admin) expects this sender to disarm that ped; if nothing legitimate uses it, `block_net_game_event "REMOVE_ALL_WEAPONS_EVENT"`.
@@ -97,7 +97,7 @@ For all of them: `sender` is the reporting player, never authority - no `sender`
 ## Creating Networked Entities
 
 - Networked vs local is a creation-time decision: networked = shared gameplay state (pickups, loot, storage, placed world objects, blockers, owned persistent objects); local = cosmetic/preview/attached/render-only (`skills/common/resource-structure.md` -> Local Vs Networked Props).
-- Spawn shared gameplay entities from the server (`CreateObject`/`CreateVehicle`/`CreatePed` RPC natives, `CreateVehicleServerSetter` on FiveM only) so the server decides what spawns and registers the handle. Ownership stays client-side: RPC creation runs on the nearest client, which becomes the initial owner, and migrates with scope. Set the bucket with `SetEntityRoutingBucket(entity, bucket)` once `DoesEntityExist(entity)` is true.
+- Spawn shared gameplay entities from the server (`CreateObject`/`CreateVehicle`/`CreatePed`, `CreateVehicleServerSetter` on FiveM only; do not rely on server `CreatePed` on RedM, see `skills/redm/rules.md`) so the server decides what spawns and registers the handle. Ownership stays client-side: RPC creation (`CreateVehicle`, `CreateObject`) runs on the nearest client, which becomes the initial owner, and migrates with scope; on FiveM `CreatePed` is no RPC, the server creates the ped itself (`skills/common/server-natives.md`). Set the bucket with `SetEntityRoutingBucket(entity, bucket)` once `DoesEntityExist(entity)` is true.
 - Client-created networked entities keep the creating client as initial owner (`NetworkGetFirstEntityOwner`); no server native can take or assign ownership. For server control, reject in `entityCreating` and spawn a server-side replacement, or gate every outcome through the server registry.
 - Client-side creation preloads the model (`RequestModel` + `HasModelLoaded`) and releases it (`SetModelAsNoLongerNeeded`); server-side creation takes the hash directly, no loading (`skills/common/native-rules.md` -> Performance).
 - Delete every networked entity on state end, player drop and resource stop; guard deletes with `DoesEntityExist`.

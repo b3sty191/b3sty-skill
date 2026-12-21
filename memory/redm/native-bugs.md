@@ -8,8 +8,8 @@ RDR3 / RedM-only native issues. Bugs that reproduce in both games go in `memory/
 - Runtime: RedM server (RDR3) CfxLua
 - Game build: Unknown
 - Date: 2026-07-02
-- Symptom: server-side `GetEntityHealth(entity)` can return `0` consistently, even for a living entity.
-- Cause: unknown RedM server native/runtime behavior; client-side reads are not affected the same way.
+- Symptom: server-side `GetEntityHealth(entity)` always returns `0`, even for a living entity.
+- Cause: the RedM server does not parse health data, so the getter always returns `0`; client-side reads are not affected. (verified: `SyncTrees_RDR3.h`, citizenfx/fivem 7ed0acb0)
 - Fix / workaround: never use server-side `GetEntityHealth` as the source of truth in RedM; use client-side reads for UI/visuals only.
 - Related rules: `skills/redm/rules.md` -> Entity Health (server-owned state, handling client-reported health).
 - Notes: on the server call the named global `GetEntityHealth`, not `Citizen.InvokeNative` with the RDR3 client hash; FXServer does not register game hashes.
@@ -22,7 +22,7 @@ RDR3 / RedM-only native issues. Bugs that reproduce in both games go in `memory/
 - Game build: RedM/30408, FXServer-master server v1.0.0.29199 win32 report.
 - Date: 2026-07-02
 - Symptom: server-side `GetVehiclePedIsIn(ped, false)` can return the last vehicle handle after the ped exited and is on foot; `GetVehiclePedIsIn(ped, true)` returns the same handle.
-- Cause: unknown RedM server native/runtime behavior; the `lastVehicle` flag is not respected in that server-side path.
+- Cause: RedM keeps the vehicle ID in the ped's sync data after exit and stores a separate seated flag, which this native does not read; `IsPedInAnyVehicle` does. (verified: `ServerGameState_Scripting.cpp`, citizenfx/fivem 7ed0acb0)
 - Fix / workaround: guard the lookup with `IsPedInAnyVehicle(ped, false)` and return `0` when the ped is not seated.
 - Notes: never use server-side `GetVehiclePedIsIn(ped, false) ~= 0` alone as proof that a RedM player is seated in a vehicle.
 - Notes: on the server call the named globals, not `Citizen.InvokeNative` with the RDR3 client hash; FXServer does not register game hashes.

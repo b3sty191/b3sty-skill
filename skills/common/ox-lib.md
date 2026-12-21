@@ -49,7 +49,7 @@ Use only when a resource already depends on ox_lib or the task explicitly accept
 - `lib.zones.sphere`, `lib.zones.box` or `lib.zones.poly` for client interaction areas; store the handles and call `zone:remove()` on resource stop or when the zone stops being valid.
 - Keep `inside` handlers light: no database calls, heavy scans or repeated server events in loops.
 - `debug = true` only while placing or diagnosing zones.
-- Server-side zones have no player `onEnter`, `onExit` or `inside` handlers: design server validation separately, and verify player distance/server position before applying important server-side effects from a zone interaction.
+- Server-side zones have no player `onEnter`, `onExit` or `inside` handlers: design server validation separately, and verify player distance/server position before applying important server-side effects from a zone interaction. For server-side enter/leave events use colshapes (`skills/common/colshape.md`).
 
 ## Cache And Helpers
 

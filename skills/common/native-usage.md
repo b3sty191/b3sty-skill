@@ -78,12 +78,12 @@ Four passes: lowercase; literal `0x` → `n_0x` (only hash-only names); every `_
 ## Hashes
 
 - `joaat("weapon_revolver_cattleman")` hashes at runtime (CfxLua built-in); backtick literals compile at load time and are preferred for constants: `` `WEAPON_REVOLVER_CATTLEMAN` ``. Both are CfxLua extensions — RedM/FiveM only, never standalone Lua tooling (as with compound operators in `skills/common/style.md`).
-- `GetHashKey(name)` works too but is a native call; prefer `joaat`/backtick literals in hot paths.
+- `GetHashKey(name)` works too (on the FiveM client it is computed in CfxLua without entering the game, and `GetHashKey(nil)` returns `0` instead of an error; on RedM it is a native call); prefer `joaat`/backtick literals in hot paths.
 - Lua may print hashes as negative numbers (signed 32-bit): compare hashes to hashes (`GetEntityModel(ped) == joaat("player_zero")`), never to hex strings or typed decimals.
 
 ## Vectors
 
-- `vector3(x, y, z)`; `vector2`, `vector4`, `quat` also exist. A `Vector3` param takes one vector3, a `float x, float y, float z` signature three numbers — read the signature, do not guess.
+- `vector3(x, y, z)`; `vector2`, `vector4`, `quat` also exist. A `Vector3` param takes one vector3, a `float x, float y, float z` signature three numbers — read the signature, do not guess. A `vector3` in such a slot is unrolled into three floats, but not in a resource that uses OAL (InvokeNative Pitfalls), so pass `coords.x, coords.y, coords.z`.
 - Coordinate returns like `GetEntityCoords` are real `vector3`s; use `.x/.y/.z` directly.
 - `#(a - b)` is the distance; per `skills/common/native-rules.md`, prefer cheap early-outs before exact distance work in hot paths.
 - Components are float32: `vector3(0.1, 0, 0).x == 0.1` is false. Compare computed positions with a tolerance (`#(a - b) < 0.01`), never `==` against a Lua number.
@@ -124,14 +124,15 @@ local found, groundZ = Citizen.InvokeNative(0xC906A7DAB05C8D2B --[[GET_GROUND_Z_
 ## InvokeNative Pitfalls
 
 - **BOOL results are `1`/`false`, never `true`, and `0` is truthy in Lua.** A bare InvokeNative or named BOOL is `1`/`false` and safe in `if`; under `Citizen.ResultAsInteger()` it is `1`/`0`, so compare `~= 0` (or `== 1`). Never compare any BOOL `== true`.
-- **Float params must be float-subtype numbers, named and hash calls alike.** The invoker marshals by Lua value, not signature: `1` marshals as an integer and corrupts a float argument, so `SetEntityHeading(ped, 90)` is as broken as the hash call. Write `1.0`, coerce with `+ 0.0` (check `math.type(v) == "float"`).
+- **`use_experimental_fxv2_oal` in `fxmanifest.lua` changes these rules for most named natives; check the manifest first.** Any value turns it on, even `'no'`. BOOL returns are then real `true`/`false` (so `== 1` fails; `if` works in both modes), integers passed to float params are converted, floats passed to int params are truncated, a numeric string passed as an int becomes `1`, and a `vector3` in three float slots becomes `0.0` and shifts the rest. A Cfx getter that ends early without a result can return its first argument's raw bits instead of `0`, so validate indexes yourself. `Citizen.InvokeNative` keeps the rules below. (verified: `LuaScriptNatives.cpp`, `codegen_out_native_lua.lua`, citizenfx/fivem 7ed0acb0)
+- **Float params must be float-subtype numbers, named (without OAL) and hash calls alike.** The invoker marshals by Lua value, not signature: `1` marshals as an integer and corrupts a float argument, so `SetEntityHeading(ped, 90)` is as broken as the hash call. Write `1.0`, coerce with `+ 0.0` (check `math.type(v) == "float"`).
 - **`int`, `Hash` and handle params must be integer-subtype numbers.** A float reaches an integer param as its float32 bit pattern (`5.0` arrives as `1084227584`), so `SetPlayerRoutingBucket(src, bucket / 2)` breaks. A string is passed as a pointer, never parsed (only a named native's `Hash` param hashes a name string): `tonumber` string IDs such as `GetPlayers()` entries first, and turn computed values into integers with `math.tointeger(v)` (nil when not integral) or `math.floor(v)`.
 - **Pass the documented default explicitly** (`0`, `0.0`, `false`), never `nil`, for "optional" params: `nil` silently marshals as a raw 0 (reads as 0/0.0/false/NULL), hiding intent and masking a missing or misspelled variable.
 - **String returns can be `nil`;** guard before concatenation or `joaat`.
 - **`TriggerEvent` returns `2146290430` when no handler called `CancelEvent()`, `false` when one did;** test it with `if`, never against `true`.
-- **Argument count must match the signature exactly.** Extra or missing args silently corrupt the call; recount against the doc entry when a hash call misbehaves.
-- **An unregistered native, and every argument past a native's known parameter count, mangles 64-bit integers.** The invoker overwrites the upper 32 bits of each non-zero, non-pointer integer argument with a fixed DEADBEEF marker, so only the low 32 bits survive. Pass large values as strings or split them into two 32-bit args (verified: `ScriptInvoker.cpp`, FXServer 35945).
-- Prefer the named global when it exists: it self-documents and handles out-params and Hash-name strings. It still does not coerce floats (`90.0`, `v + 0.0` required) and its BOOL returns are still `1`/`false`.
+- **Argument count must match the signature exactly.** Missing trailing args are filled with `0`, and one left out in the middle shifts every later one, both without an error; recount against the doc entry when a hash call misbehaves.
+- **On the server and the FiveM client, an unregistered native, and every argument past a native's known parameter count, mangles 64-bit integers.** The invoker overwrites the upper 32 bits of each non-zero, non-pointer integer argument with a fixed DEADBEEF marker, so only the low 32 bits survive. The RedM client does not do this: it has no native type table and passes 64-bit integers unchanged. Pass large values as strings or split them into two 32-bit args (verified: `ScriptInvoker.cpp`, FXServer 35945).
+- Prefer the named global when it exists: it self-documents and handles out-params and Hash-name strings. Without OAL it still does not coerce floats (`90.0`, `v + 0.0` required) and its BOOL returns are still `1`/`false`.
 
 ## Struct Natives (RDR3 `Any*`)
 

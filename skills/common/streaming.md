@@ -5,7 +5,7 @@ Use this file when a resource ships game assets (models, textures, anim dicts, m
 ## The stream Folder
 
 - Files in a `stream/` folder at the resource root are packaged and streamed to clients automatically — no manifest entry per asset, no `files { }` entry.
-- Subfolders inside `stream/` are allowed and purely organizational; the engine walks the whole tree.
+- Subfolders inside `stream/` are allowed and the server walks the whole tree, but they give no namespace: files are keyed by base name alone, so of two files with the same name in different subfolders only the first one scanned ships, without a warning (verified: `ResourceStreamComponent.cpp`, citizenfx/fivem 7ed0acb0).
 - FiveM for GTAV Enhanced: when a `stream_enhanced/` folder exists, Enhanced loads it **instead of** the whole `stream/` folder, so every asset Enhanced needs must be in it, not only the Gen9 replacements. Without it, Enhanced still uses `stream/`, which is deprecated there. A resource serving both keeps Gen8 assets in `stream/` and Gen9 assets in `stream_enhanced/` (fivem-docs Legacy vs Enhanced, checked 2026-11-30).
 - This ships drawable/model assets — for FiveM `.ydr`, `.yft`, `.ytd`, `.ydd`, and map `.ymap`/`.ytyp`. RedM asset types differ; verify RDR3 formats before packaging.
 - A resource that replaces or adds map data marks itself `this_is_a_map` in the manifest so the map store reloads when it starts.
@@ -25,7 +25,7 @@ Use this file when a resource ships game assets (models, textures, anim dicts, m
 ## data_file vs files vs stream
 
 - `stream/` assets need no `files { }` entry; packaging and client download are automatic.
-- A `data_file` meta is *not* downloaded just by being declared: the referenced file and its glob matches must also appear in `files { }`, e.g. `files { 'myvehicles.meta', 'metas/*_handling.meta' }` beside the matching `data_file` lines.
+- A `data_file` meta is *not* downloaded just by being declared: the referenced file and its glob matches must also appear in `files { }`, e.g. `files { 'myvehicles.meta', 'metas/*_handling.meta' }` beside the matching `data_file` lines. Exception: `DLC_ITYP_REQUEST` only uses the base name to find the streamed `.ytyp`, so an exact path needs no `files { }` entry, while a glob does (from `LoadStreamingFile.cpp`, citizenfx/fivem 7ed0acb0; that the game's own mounter also goes by name is inferred).
 - Any non-stream file a client reads at runtime (config, locale, a plain data file) must be in `files { }` too, same rule as the config-in-files note in the fxmanifest rules. Keep paths explicit; avoid globs wide enough to sweep in unintended files.
 
 ## Requesting Assets At Runtime
@@ -56,7 +56,7 @@ Use this file when a resource ships game assets (models, textures, anim dicts, m
 
 ## Cost And Cleanup
 
-- Every file in `stream/` ships to every player and sits in memory: keep the set scoped to what the resource actually uses, with no unused or duplicate assets.
+- Every file in `stream/` is registered on every client, but it downloads only when the game first requests it, so the first request for a large asset needs a longer timeout (verified: `ResourceCacheDeviceV2.cpp`, citizenfx/fivem 7ed0acb0): keep the set scoped to what the resource actually uses, with no unused or duplicate assets.
 - Release every model/dict you request with the matching no-longer-needed native, or the engine keeps it pinned and memory climbs.
 - Delete entities you created on resource stop and player drop, guarded with `DoesEntityExist`, same as the general cleanup rule; releasing the model is not a substitute for deleting the entity.
 
@@ -68,7 +68,7 @@ Use this file when a resource ships game assets (models, textures, anim dicts, m
 
 ## Review Questions
 
-- Are `stream/` assets actually used, or is dead weight shipping to every client?
+- Are `stream/` assets actually used, or is dead weight registered on every client?
 - If the resource has `stream_enhanced/`, does it hold everything Enhanced needs, since `stream/` is then ignored there?
 - Does every `data_file` meta also appear in `files { }` so clients download it?
 - Is each runtime request bounded by a timeout, with the hash validated before requesting?

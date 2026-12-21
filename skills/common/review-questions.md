@@ -21,7 +21,7 @@ Run this checklist over a feature, resource, or diff. Each question maps to a ru
 - Request ID, in-flight flag, transaction, or duplicate-claim check on valuable actions?
 - `source` re-validated after every yield (`.await`, `Wait`), pending state cleaned up on disconnect?
 - Client coords, entity IDs, net IDs, jobs, permissions, ownership claims verified server-side; ownership rechecked against a server registry (it migrates)?
-- RedM: any gate on a server-side `GetEntityHealth` read (it can return `0` for live entities - `skills/redm/rules.md`)?
+- RedM: any gate on a server-side `GetEntityHealth` read (it always returns `0` - `skills/redm/rules.md`)?
 - Built-in client events (`weaponDamageEvent`, `explosionEvent`, and friends) intercepted/validated, networked-event convars set where abuse matters?
 - Any broadcast `TriggerClientEvent(name, -1)` justified, or should it be scoped/targeted?
 - Every SQL query parameterized (`?`/`@name`)? Any client value concatenated into SQL or an identifier?

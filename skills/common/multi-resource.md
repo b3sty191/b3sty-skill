@@ -17,7 +17,7 @@ Use when a RedM/FiveM feature crosses resource boundaries: exports, events, call
 
 - Small specific names; LuaDoc when a parameter's meaning is unclear; return copies or narrow values, never internal tables callers could mutate.
 - Validate every argument (`source`, item names, amounts, coords, entity/net IDs, job/group names, permission flags) as strictly as the matching server event/callback; exports mutating player state also check the source is a real player allowed to act.
-- Return explicit success/failure, not side effects or thrown errors. Never `return nil, reason`: returns unpack with `table.unpack`, so a `nil` first value drops the rest (`skills/common/runtime.md` -> Exports And Stale References).
+- Return explicit success/failure, not side effects or thrown errors. Never `return nil, reason`: returns unpack with `table.unpack`, so a `nil` first value drops the rest (`skills/common/runtime.md` -> Exports And Stale References). For JS or C# callers return one table (`skills/common/cross-runtime.md`).
 
 ## Events Across Resources
 

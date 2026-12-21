@@ -19,7 +19,7 @@ Numbers below are from the open-source (Legacy) server. Cfx.re documents that th
 
 ## Rate Limits
 
-FXServer keeps per-client token buckets (tune with `set rateLimiter_<name>_rate` / `_burst`). Fix the sender; raising limits only hides a spammy resource.
+FXServer keeps per-client token buckets (tune with `set rateLimiter_<name>_rate` / `_burst` in `server.cfg`; for events, commands, state bags and latent events a change on a running server does nothing once the first packet of that kind has arrived). Fix the sender; raising limits only hides a spammy resource.
 
 | Limiter (rate / burst) | Over the limit |
 |---|---|
@@ -29,7 +29,7 @@ FXServer keeps per-client token buckets (tune with `set rateLimiter_<name>_rate`
 | `stateBag` (75 / 125 updates) | Update dropped, logged on `sbag-update-dropped` |
 | `stateBagFlood` (150 / 175) | Also exceeded: kick "Reliable state bag packet overflow." |
 | `stateBagSize` (128 KiB / 256 KiB) | Kick |
-| `latentEvent` (75 / 125) / `latentEventFlood` (150 / 175) | Fragment dropped / kick "latent event packet overflow." |
+| `latentEventFlood` (150 / 175 fragments of 2047 bytes) | Kick "latent event packet overflow." (`latentEvent` 75 / 125 exists but limits nothing) |
 | `netGameEvent` (200 / 300 engine game events) | Kick "Reliable netGameEvent overflow." |
 | `http_<resource>` (10 / 25 per IP, each `SetHttpHandler` endpoint) | Request rejected |
 | `http_info`, `http_players` (4 / 10), `http_perf` (2 / 5), `getstatus` (1 / 5), all per IP | Request rejected |
@@ -45,16 +45,16 @@ FXServer keeps per-client token buckets (tune with `set rateLimiter_<name>_rate`
 | Small, latency-sensitive action (use item, open door, fire) | `TriggerServerEvent` / `TriggerClientEvent` |
 | Visible state other clients render (cuffed, fuel, outfit id) | State bag + `AddStateBagChangeHandler` |
 | Large one-off transfer (catalog, outfit pack, bulk sync) | `TriggerLatentClientEvent` / `TriggerLatentServerEvent` |
-| Lua to the NUI page | `SendNUIMessage` - no game network, but JSON and CEF cost show in `resmon` |
+| Lua to the NUI page | `SendNUIMessage` - no game network; the Lua and JSON cost shows in `resmon`, the page's own CEF cost does not |
 
 - Request/response callbacks (`lib.callback`, framework callbacks) are two net messages per call - same payload, throttle and validation rules as events.
 
 ## Latent Events
 
 - Latent events split a large payload into fragments sent at a capped rate (`bps` is bytes per second, not bits, despite the name; `0` or negative means 25000 B/s) so the transfer does not choke the connection. Multi-KB transfers only - never small gameplay actions where the added latency matters.
-- `bps` is per recipient: a latent event to `-1` sends about `bps x players` from the server. Very high values (around 10,000,000) defeat the point and cause connection problems.
+- `bps` is per recipient: a latent event to `-1` sends about `bps x players` from the server. One event tops out near 2 MB/s, so higher values gain nothing, and a fast client upload gets the player kicked (`skills/common/net-events.md` -> Latent Events).
 - They ride on net event reassembly (`sv_enableNetEventReassembly`, on by default) - a server that turned it off cannot send them.
-- A normal client-to-server event is capped at 384 KiB per packet and by `netEventSize`; server-to-client events have no hard cap, so a huge normal event can stall that client long enough to time it out. That is the case latent events exist for.
+- A normal client-to-server event is capped at 384 KiB per packet and by `netEventSize`; a server-to-client event over 32 MiB is silently discarded, and a huge normal event below that can stall that client long enough to time it out. That is the case latent events exist for.
 
 ## Payload Shape
 

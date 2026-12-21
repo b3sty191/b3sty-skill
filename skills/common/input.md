@@ -12,9 +12,9 @@ For player input: rebindable keybinds, per-frame control checks, disabling contr
   RegisterKeyMapping("myres:toggle", "Toggle my resource", "keyboard", "f3")
   ```
 - `RegisterKeyMapping(commandString, description, defaultMapper, defaultParameter)` — `commandString` matches a `RegisterCommand` name, `description` shows in the settings menu, `defaultMapper` is the input device (`keyboard`), `defaultParameter` the default key (`f3`). ([citizenfx/fivem `ext/native-decls/RegisterKeyMapping.md`](https://raw.githubusercontent.com/citizenfx/fivem/master/ext/native-decls/RegisterKeyMapping.md))
-- `RegisterCommand(commandName, handler, restricted)` — `restricted` false for a client bind; ACE gating via `restricted` only applies to server commands. ([citizenfx/fivem `ext/native-decls/RegisterCommand.md`](https://raw.githubusercontent.com/citizenfx/fivem/master/ext/native-decls/RegisterCommand.md))
-- Press-and-hold: register a `+command`/`-command` pair (the engine fires `-` when the key goes up) and keep a flag between them instead of polling.
-- Take `defaultMapper`/`defaultParameter` values from the FiveM input mapper parameter ID reference; never guess key names. `RegisterKeyMapping` is a Cfx native and works in both FiveM and RedM.
+- `RegisterCommand(commandName, handler, restricted)` — `restricted` false for a client bind; `true` is enforced on the client too: the mapped key still works, F8 on the release channel and `ExecuteCommand` from other resources are refused (`skills/common/client-sync.md` -> Key Mappings And Commands; verified in source, the native's page says otherwise). ([citizenfx/fivem `ext/native-decls/RegisterCommand.md`](https://raw.githubusercontent.com/citizenfx/fivem/master/ext/native-decls/RegisterCommand.md))
+- Press-and-hold: register a `+command`/`-command` pair (the engine fires `-` when the key goes up or NUI takes focus) and keep a flag between them instead of polling.
+- Take `defaultMapper`/`defaultParameter` values from the FiveM input mapper parameter ID reference; never guess key names. `RegisterKeyMapping` is a Cfx native and works in both FiveM and RedM; on RedM the mapper argument is ignored and all resources share 128 slots, extra mappings are dropped silently.
 - Mappings cannot be unregistered at runtime and single-mapping removal is not reliable: register each once at resource load, never in a loop or an event that can refire.
 
 ## When A Control Loop Is Unavoidable
@@ -39,7 +39,7 @@ For player input: rebindable keybinds, per-frame control checks, disabling contr
 ## Disabling And Reading Disabled Controls
 
 - `DisableControlAction(padIndex, control, disable)` suppresses one control for the current frame only: call it every frame from a `Wait(0)` loop while the state is active, stop calling it to restore the control.
-- `DisableAllControlActions(padIndex)` disables the whole control group for the frame; re-enable with `EnableAllControlActions(padIndex)` or by ceasing to call it next frame. Blunt — prefer disabling the specific controls you replace.
+- `DisableAllControlActions(padIndex)` disables the whole control group for the frame, push-to-talk included: call `EnableControlAction(0, 249, true)` right after it (RedM: the hash of `INPUT_PUSH_TO_TALK`), or push-to-talk users go silent while voice-activity users keep talking (verified: `MumbleVoice.cpp`, citizenfx/fivem 7ed0acb0); re-enable with `EnableAllControlActions(padIndex)` or by ceasing to call it next frame. Blunt — prefer disabling the specific controls you replace.
 - A disabled control still reports input: read it with `IsDisabledControlJustPressed(padIndex, control)` or `IsDisabledControlPressed(padIndex, control)`. That is the standard way to rebind a vanilla key: disable the game action, read the disabled control, run your own behavior.
 - Disabling is frame-scoped, so a disable loop needs no teardown native: stop the loop (or the resource) and controls return to normal next frame.
 
