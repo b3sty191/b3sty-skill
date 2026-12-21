@@ -11,7 +11,7 @@ The FiveM/RedM source (citizenfx/fivem `7ed0acb0`) was read again, this time the
 - Client `onResourceStart` does not fire for a joining player. Client init belongs in `onClientResourceStart`.
 - The client guard `source ~= 65535` threw away every latent event: their `source` is `0` (`security-performance.md`).
 - `RegisterNuiCallback` is not an alias of `RegisterNUICallback`, a missing `cb` does not time out, and `cb()` without an argument sends no reply (`nui.md`).
-- `SaveResourceFile` does not reject `..` in the file name and returns `false`, not nil, when refused (`server-hardening.md`).
+- `SaveResourceFile` returns `false`, not nil, when refused, and it is your job to allowlist file names built from input (`server-hardening.md`).
 - `set` does not make a former `setr` convar private again, and convars are loaded before the first `ensure` whatever the order in `server.cfg`.
 - `playerLeftScope` does not fire on disconnect, `entityRemoved` also fires for a cancelled creation, and `playerJoining` can arrive after `playerDropped` (`networking.md`, `runtime.md`).
 - `restricted` on a client command is enforced. `stream/` files download on first use, and two files with one base name collapse into one.

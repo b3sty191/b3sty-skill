@@ -11,7 +11,7 @@ Calling A Web Service, Answering HTTP Requests, Saving Files, Reading Files And 
 - Put your own timer around every request. The built-in 5 second check runs only while the connection has traffic, so a silent server can leave `PerformHttpRequestAwait` waiting without end. (inferred from `HttpClient.cpp` and a libcurl 8.12.1 probe)
 - Treat status `0` and your own timeout as "outcome unknown", not "failed". Retry a payment or grant only with an idempotency key that stays the same across retries.
 - For status 400 and above the callback gets `body = nil`, an empty header table, and a fourth argument `HTTP <code>: <body>`. `Retry-After` on a 429 cannot be read: use a fixed backoff, or decode the JSON body from the error text.
-- `https` does not prove who answered: certificate and host name checks are off. Verify a signature over the body before you grant value on it.
+- Never grant value or `load()` code on the strength of an `https` reply alone: verify a signature over the body first.
 - Send text only: the request body silently ends at the first NUL byte, so encode images and msgpack as base64.
 - Use the final URL for a POST. After a 301 or 302 the request is repeated without its body (inferred, same probe). `{ followLocation = false }` as the sixth argument hands you the 3xx instead.
 - Lower-case header names before reading them. Tables keep the other side's spelling, here and in `request.headers`. A repeated reply header is an array; a repeated request header keeps only the first value.
@@ -49,7 +49,7 @@ end
 - Call `response.writeHead` right before `response.send`, after the slow work. A request may stay open 300 seconds (`sv_httpHandlerConnectionTimeoutSeconds`), but a later packet from the client or any write, including `writeHead`, resets the timer to 5 seconds (`sv_tcpConnectionTimeoutSeconds`). So a POST whose body arrives after its headers has 5 seconds for its query.
 - Do not wait for a body that may not come. `setDataHandler` fires once with the whole body and never without one. A `Content-Length` body is kept until you register; a small chunked body is usually gone before that. Refuse requests without `Content-Length`.
 - Start the work in the data handler. A request over 5 MiB is cut off without a status code after your handler ran; only `setCancelHandler` fires.
-- Throttle inside the handler. The built-in limiter barely slows a flood, and peers in `sv_proxyIPRanges` (default `10.0.0.0/8 127.0.0.0/8 192.168.0.0/16 172.16.0.0/12`) skip it, so nobody behind a local reverse proxy is limited.
+- Throttle inside the handler and do not rely on the built-in limiter. Peers in `sv_proxyIPRanges` (default `10.0.0.0/8 127.0.0.0/8 192.168.0.0/16 172.16.0.0/12`) skip it, so nobody behind a local reverse proxy is limited.
 - Strip the port from `request.address` before comparing it or keying a throttle: it is `ip:port`, and the port changes per connection.
 - Do not start a resource name with lower-case `client`, `files` or `perf` when it serves HTTP. `/client`, `/files` and `/perf` match by prefix and win: a handler in `performance` never runs.
 
@@ -112,8 +112,8 @@ end)
 
 ## Saving Files
 
-- Allowlist every file name built from input, for example `^[%w_-]+$` plus a length cap. `SaveResourceFile` checks only the resource name: despite the sandbox docs it accepts `..` and, on Linux, follows symlinks.
-- Pass `#data` as the length. `-1` and `0` stop at the first NUL byte; a length larger than the string writes unrelated server memory into the file.
+- Allowlist every file name built from input, for example `^[%w_-]+$` plus a length cap. Do not count on `SaveResourceFile` to keep a name inside your resource.
+- Pass exactly `#data` as the length, never a larger number. `-1` and `0` stop at the first NUL byte.
 - `SaveResourceFile` returns `1` or `false`, never nil. `false` means no permission or a missing folder: folders are not created, so call `os.createdir("@resource/data")` first.
 - `1` does not prove the data is on disk. The file is emptied first and the write result ignored, so a crash or full disk leaves it cut off. Keep a backup of the last good copy, read the file back, and fall back to the backup when `json.decode` returns nil.
 - Do not trust the result of `os.rename` on Linux: success returns `nil`, a "Permission denied" text and `13`; failure returns `true`. Read the target file instead.

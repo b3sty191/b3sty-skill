@@ -82,7 +82,7 @@ end)
 
 ## Mutes And Trust
 
-- Built-in voice has no access control: a modified client can join or listen to any channel and lift its own server mute, and no server native shows who listens. Your channel permissions bind honest clients only. Never treat voice as private.
+- Built-in voice has no access control: your channel permissions and server mutes bind honest clients only, and no server native shows who listens. Never treat voice as private or a mute as a punishment.
 - `MumbleSetPlayerMuted(src, true)` marks only the current voice connection. It does nothing before the player is on voice and is gone after a reconnect, which a player causes by toggling voice chat in settings. Keep your own list and re-apply:
 
 ```lua
