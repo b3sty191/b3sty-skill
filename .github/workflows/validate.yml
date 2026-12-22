@@ -20,3 +20,25 @@ jobs:
       - run: python scripts/validate_audit_findings.py --selftest
       - run: python evals/score.py --selftest
       - run: python evals/prepare_blind_run.py --out "$RUNNER_TEMP/blind"
+      - run: python scripts/build_upload_zip.py
+
+  # claude.ai cannot take a zip of this repo, so the current one it can take is attached to a release.
+  upload-zip:
+    needs: validate
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: upload-zip
+      cancel-in-progress: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/build_upload_zip.py
+      - run: >-
+          gh release view claude-ai ||
+          gh release create claude-ai --title "Zip for claude.ai"
+          --notes "The current skill as one file for claude.ai. Take b3sty-skill.zip, not the source code, and upload it in Claude under Customize > Skills."
+      - run: gh release upload claude-ai dist/b3sty-skill.zip --clobber

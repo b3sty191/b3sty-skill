@@ -23,6 +23,8 @@ npx skills add b3sty191/b3sty-skill --skill b3sty-skill
 
 **OpenAI Codex** - ask Codex: `Use $skill-installer to install from repo b3sty191/b3sty-skill path . with name b3sty-skill`, then restart it. Codex picks the skill up by itself for FiveM and RedM work, under the name `fivem-redm-lua`; `$b3sty-skill` calls it directly.
 
+**claude.ai** (web and desktop app) - download [b3sty-skill.zip](https://github.com/b3sty191/b3sty-skill/releases/download/claude-ai/b3sty-skill.zip) and upload it in Claude under Customize > Skills. The file follows every change here; to update, upload it again. A zip of this repo does not work there.
+
 **Git clone** (any agent that reads skill folders) - clone into your skills directory, e.g. `git clone https://github.com/b3sty191/b3sty-skill.git ~/.claude/skills/b3sty-skill`, then restart the agent. Clone rather than copy: a copy goes stale silently and misses security fixes. If the repo is private, the install needs GitHub credentials or `GITHUB_TOKEN` / `GH_TOKEN`.
 
 ## Use

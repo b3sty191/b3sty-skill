@@ -8,7 +8,7 @@ The rest of the repo:
 
 - `modes/` - one file per workflow, loaded when the request matches: review/audit, new resource, performance, ideation.
 - `skills/common/` - stable rules shared by RedM and FiveM; `skills/fivem/`, `skills/redm/` - game-only rules.
-- `codex/fivem-redm-lua/` - a signpost. Codex (since 0.176) shows its model only the names of skills, and `b3sty-skill` does not say FiveM; this name does. It leads to `SKILL.md`, or turns plain Lua away. Leave `codex/` out of a zip for claude.ai, which takes exactly one `SKILL.md`.
+- `codex/fivem-redm-lua/` - a signpost. Codex (since 0.176) shows its model only the names of skills, and `b3sty-skill` does not say FiveM; this name does. It leads to `SKILL.md`, or turns plain Lua away. claude.ai takes exactly one `SKILL.md`, so `scripts/build_upload_zip.py` leaves it out; CI attaches that zip to the `claude-ai` release on every push to main.
 - `memory/common/` - learned facts shared by both games; `memory/fivem/`, `memory/redm/` - game-only learned facts.
 - `evals/` - planted-bug resource fixtures and `score.py`, which benchmark review mode's recall and false positives on decoys.
 - `trigger-evals/` - `claude plugin eval` cases checking the skill loads for RedM/FiveM work and stays out of everything else.
