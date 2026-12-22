@@ -72,6 +72,7 @@ REQUIRED_PATHS = [
     "references/server.cfg.example",
     ".github/workflows/validate.yml",
     ".claude-plugin/marketplace.json",
+    ".claude-plugin/plugin.json",
 ]
 
 
@@ -258,6 +259,22 @@ def check_marketplace_json(failures: list[str]) -> None:
         fail(".claude-plugin/marketplace.json must define the b3sty-skill plugin", failures)
 
 
+def check_plugin_json(failures: list[str]) -> None:
+    path = ROOT / ".claude-plugin/plugin.json"
+    if not path.exists():
+        return  # reported by check_required_paths
+    try:
+        data = json.loads(read_text(path))
+    except json.JSONDecodeError as exc:
+        fail(f".claude-plugin/plugin.json is not valid JSON: {exc}", failures)
+        return
+    # Without this key Claude Code scans skills/ only and `claude plugin eval` runs with no skill at all.
+    if data.get("skills") != ["./"]:
+        fail('.claude-plugin/plugin.json must set "skills": ["./"], the root SKILL.md', failures)
+    if "version" in data:
+        fail(".claude-plugin/plugin.json must not pin a version: users would stop getting updates", failures)
+
+
 def check_memory_readmes(failures: list[str]) -> None:
     for relative in ["memory/common/README.md", "memory/fivem/README.md", "memory/redm/README.md"]:
         text = read_text(ROOT / relative)
@@ -287,6 +304,7 @@ def main() -> int:
     check_skill_frontmatter(skill_text, failures)
     check_openai_yaml(failures)
     check_marketplace_json(failures)
+    check_plugin_json(failures)
     check_memory_readmes(failures)
     check_reference_toc(failures)
     check_modes(failures)

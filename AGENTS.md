@@ -2,7 +2,7 @@
 
 Reusable rules and learned facts for b3sty RedM/FiveM Lua development.
 
-`SKILL.md` holds what every resource task needs - trigger scope, workflow, core defaults - and says which file to open for which task. Start there. Keep it under 5,000 tokens: Claude Code keeps no more of it after compacting a long conversation. There are no slash commands - the user asks in plain words and `SKILL.md` routes the request.
+`SKILL.md` holds what every resource task needs - trigger scope, workflow, core defaults - and says which file to open for which task. Start there. Keep its text under 5,000 tokens: Claude Code keeps no more of it after compacting a long conversation. There are no slash commands - the user asks in plain words and `SKILL.md` routes the request.
 
 The rest of the repo:
 
@@ -34,4 +34,4 @@ The rest of the repo:
 ## Agent Configs
 
 - `agents/openai.yaml` - OpenAI Codex skill UI metadata (display name, short description, default prompt); Codex loads the skill itself from `SKILL.md`.
-- `.claude-plugin/marketplace.json` - Claude Code plugin manifest; `skills.sh.json` - skills.sh grouping.
+- `.claude-plugin/plugin.json` - Claude Code plugin manifest, without a version so that every commit reaches users; `marketplace.json` lists it. `skills.sh.json` - skills.sh grouping.
