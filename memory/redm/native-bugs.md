@@ -1,6 +1,6 @@
 # RedM Native Bugs
 
-RDR3 / RedM-only native issues. Bugs that reproduce in both games go in `memory/common/native-bugs.md`.
+RDR3 / RedM-only native issues. Bugs that reproduce in both games are in `memory/common/native-bugs.md`.
 
 ## Server-Side `GetEntityHealth` Returns `0`
 
@@ -96,16 +96,3 @@ end
 - Notes: reported failures include `COMPONENT_LONGARM_GRIPSTOCK_TINT_PEARL`, `COMPONENT_LONGARM_GRIP_MATERIAL_BURLED`, `COMPONENT_LONGARM_WRAP_MATERIAL_LEATHER` on rolling block/carcano/bolt-action longarms.
 - Notes: per citizenfx/fivem#4026 the standalone weapon object path that does render uses the same `GiveWeaponComponentToEntity` native; the failure is specific to the held weapon. Recheck when reproduced.
 - Source: citizenfx/fivem#4026.
-
-## Template
-
-Copy this block when adding a new entry, then fill it in. Leave it blank intentionally - it is a skeleton for future entries, not a real bug.
-
-- Native:
-- Runtime:
-- Game build:
-- Date:
-- Symptom:
-- Cause:
-- Fix / workaround:
-- Notes:

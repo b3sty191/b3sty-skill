@@ -118,5 +118,4 @@
 
 ## Documentation
 
-- Write skill and memory documentation in English.
 - Add comments only for non-obvious behavior or temporary workarounds.

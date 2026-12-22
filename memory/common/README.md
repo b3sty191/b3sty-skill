@@ -11,7 +11,7 @@ Learned facts that apply to both RedM and FiveM; game-specific ones go in `memor
 
 ## Template
 
-Copy this block for a new common entry.
+For contributors to the b3sty-skill repository: copy this block for a new common entry.
 
 - Topic:
 - Date:

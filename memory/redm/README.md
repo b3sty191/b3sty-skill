@@ -4,7 +4,7 @@ Learned facts that apply only to RedM; shared ones go in `memory/common/`. Every
 
 ## Template
 
-Copy this block for a new RedM-specific entry.
+For contributors to the b3sty-skill repository: copy this block for a new RedM-specific entry.
 
 - Topic:
 - Date:

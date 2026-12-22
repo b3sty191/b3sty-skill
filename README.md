@@ -44,7 +44,7 @@ Fix this error: attempt to index a nil value (local 'xPlayer')
 | `SKILL.md` | entry point: triggers, and which file to open per task |
 | `modes/` | one file per workflow - review/audit, new resource, performance, ideation |
 | `skills/` | the stable rules: common, plus FiveM-only and RedM-only; `common/core.md` holds the workflow and defaults of every resource task |
-| `memory/` | learned facts with date and game build (native bugs, errors, patterns) |
+| `memory/` | learned facts with date and game build (native bugs, errors, patterns); what your agent learns itself goes into your project's notes |
 | `references/` | generated native dumps, `server.cfg.example`, the audit findings schema |
 | `scripts/` | package validators and the audit ledger/findings checkers |
 | `evals/` | known-bug resources, the answer key, a blind-run builder and a scorer that measure the auditor |
@@ -57,6 +57,8 @@ git -C ~/.claude/skills/b3sty-skill pull   # git clone install
 ```
 
 Plugin installs update from the `/plugin` menu in Claude Code.
+
+`npx skills update` replaces the skill's whole folder. Versions before 23 December 2026 let the agent add its own notes under `memory/`; copy those out before you update from one of them.
 
 ## Maintenance
 

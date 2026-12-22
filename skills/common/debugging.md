@@ -7,7 +7,7 @@ Use when diagnosing RedM/FiveM resource failures, crashes, bad state, native beh
 - Reproduce first, then change code; one hypothesis at a time, never a broad rewrite.
 - Identify the failing side: server, client, NUI/browser, database, dependency, game native.
 - Keep debug edits small; remove or gate noisy logging before finishing.
-- Check `memory/` for recurring or native-specific problems, and record new recurring fixes in the right `memory/` namespace with date and game build.
+- Check `memory/` for recurring or native-specific problems.
 
 ## First Pass
 
@@ -100,5 +100,5 @@ Use when diagnosing RedM/FiveM resource failures, crashes, bad state, native beh
 
 - Remove temporary logs or guard them behind a config/convar debug flag, keeping diagnostics that would help future operators without console spam.
 - Add a focused regression test or manual verification step when the project has no test harness.
-- Update `memory/` only for recurring facts learned from real debugging, not one-off implementation details.
+- Note recurring facts learned from real debugging, not one-off implementation details, in the project (`skills/common/core.md` -> Memory).
 - Mention remaining risk when the fix depends on timing, dependency version, game build or unverified native behavior.

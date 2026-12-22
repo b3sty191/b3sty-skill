@@ -97,4 +97,4 @@ Coverage from the ledger: units covered / candidate / blocked / deferred, import
     exclusions, and plainly: no single pass is complete.
 ```
 
-Zero confirmed findings is a valid result - say so with the coverage and validation limits; never invent lows to fill the page. A new engine quirk or recurring mistake earns a proposed `memory/` entry (date and game build).
+Zero confirmed findings is a valid result - say so with the coverage and validation limits; never invent lows to fill the page. A new engine quirk or recurring mistake earns a proposed note for the project (`skills/common/core.md` -> Memory).

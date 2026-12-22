@@ -120,7 +120,7 @@ Threads And Waits - The `source` Variable - Exports And Stale References - Playe
 
 - The running build decides which natives exist and how some behave. Client: compare `GetGameBuildNumber()` against the native's minimum build. Server: `GetGameBuildNumber()` returns 0, so read `GetConvarInt("sv_enforceGameBuild", 0)`, which without an explicit setting returns the artifact's default build (3889 on current FiveM artifacts, lower on artifacts older than late 2026; 1491 on RedM), not 0. `sv_enforceGameBuild` is startup-only; DLC names like `mptuner` are stored as their build number. ([Server Commands](https://docs.fivem.net/docs/server-manual/server-commands/))
 - FiveM (GTA V) enforceable builds (fivem-docs `sv_enforceGameBuild` table, checked 2026-09): `1` (base game, no DLCs), `1604, 2060, 2189, 2372, 2545, 2612, 2699, 2802, 2944, 3095, 3258, 3407, 3570, 3751, 3889`, each including all prior content. RedM (RDR3): `1491` is the current enforceable build (September 2022 update); older defaults like `1311`/`1355`/`1436` existed historically. Always re-check both against the live artifact - new builds are added over time.
-- Guard optional newer-build natives with a build check and an explicit fallback instead of letting them fail silently on older servers, and record the build number in the `memory/` entry when behavior differs by build.
+- Guard optional newer-build natives with a build check and an explicit fallback instead of letting them fail silently on older servers.
 
 ## Debugging
 
