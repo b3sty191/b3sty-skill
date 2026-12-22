@@ -5,7 +5,9 @@
         {
             "name": "b3sty-skill",
             "source": "./",
-            "description": "Ask in plain words to build, review, debug, or speed up RedM/FiveM Lua resources: server-authority security, events, natives, NUI, OxMySQL, performance."
+            "description": "Ask in plain words to build, review, debug, or speed up RedM/FiveM Lua resources: server-authority security, events, natives, NUI, OxMySQL, performance.",
+            "skills": ["./"],
+            "strict": false
         }
     ]
 }
