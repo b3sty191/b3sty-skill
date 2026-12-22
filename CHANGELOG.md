@@ -4,6 +4,7 @@
 
 - `SKILL.md` only says what to read, half its former size, so every task starts with less that does not concern it. Workflow, defaults, native lookup and memory moved to `skills/common/core.md`, the first file for any resource task.
 - `lua-module.md` keeps what is easy to miss and drops general advice, less than half its former size.
+- The description tells agents not to load the skill for a plain Lua module that calls no game API. In our benchmark the skill did not help such code, and agents loaded it every time; now they rarely do, and still load it for every resource task we tried.
 
 ## 2026-12-22 - Plain Lua modules, and what things cost on a server
 
