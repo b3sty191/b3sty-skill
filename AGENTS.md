@@ -34,4 +34,4 @@ The rest of the repo:
 ## Agent Configs
 
 - `agents/openai.yaml` - OpenAI Codex skill UI metadata (display name, short description, default prompt); Codex loads the skill itself from `SKILL.md`.
-- `.claude-plugin/plugin.json` - Claude Code plugin manifest, without a version so that every commit reaches users; `marketplace.json` lists it. `skills.sh.json` - skills.sh grouping.
+- `.claude-plugin/marketplace.json` - Claude Code plugin manifest; `skills.sh.json` - skills.sh grouping. No `plugin.json`: with one, Codex puts `b3sty-skill:` in front of the skill's names.

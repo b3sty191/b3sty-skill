@@ -1,8 +1,0 @@
-{
-    "name": "b3sty-skill",
-    "description": "Ask in plain words to build, review, debug, or speed up RedM/FiveM Lua resources: server-authority security, events, natives, NUI, OxMySQL, performance.",
-    "author": { "name": "b3sty" },
-    "homepage": "https://github.com/b3sty191/b3sty-skill",
-    "license": "MIT",
-    "skills": ["./"]
-}
