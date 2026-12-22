@@ -3,7 +3,7 @@
 ## 2026-12-23 - What your agent learns survives an update
 
 - When your agent finds a native that misbehaves, or fixes the same error once more, it now notes that in your project (`AGENTS.md`, `CLAUDE.md` or your docs). Until now it wrote into the skill's own `memory/` folder, which `npx skills update` replaces, so the notes were lost.
-- Already using the skill? Copy out anything your agent added under `memory/` before you update.
+- Already using the skill? Save what your agent added under `memory/` before you update: the commands are in the README, under Updating.
 
 ## 2026-12-22 - A short SKILL.md
 
