@@ -73,6 +73,7 @@ REQUIRED_PATHS = [
     ".github/workflows/validate.yml",
     ".claude-plugin/marketplace.json",
     "scripts/run_trigger_evals.py",
+    "scripts/build_upload_zip.py",
 ]
 
 
@@ -115,7 +116,7 @@ def check_skill_frontmatter(skill_text: str, failures: list[str]) -> None:
 
 
 def check_modes(failures: list[str]) -> None:
-    # Modes, not nested SKILL.md files: claude.ai takes a zip with exactly one, so it has to leave the signpost out.
+    # Modes, not nested SKILL.md files: claude.ai takes exactly one, so build_upload_zip.py leaves the signpost out.
     allowed = {ROOT / "SKILL.md", ROOT / CODEX_SIGNPOST}
     nested = [p for p in ROOT.rglob("SKILL.md") if p not in allowed and ".git" not in p.parts]
     for path in nested:

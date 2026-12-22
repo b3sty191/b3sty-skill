@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-23 - A zip for claude.ai
+
+- claude.ai takes one folder with one `SKILL.md`, which a download of this repo is not. [b3sty-skill.zip](https://github.com/b3sty191/b3sty-skill/releases/download/claude-ai/b3sty-skill.zip) is, and it follows every change here.
+
 ## 2026-12-23 - Codex finds the skill by itself again
 
 - Codex 0.176 and later show the model only the names of skills, and `b3sty-skill` does not say what it is for: in our test Codex opened it for 2 of 14 FiveM requests. The skill now carries a second name that only Codex lists, `fivem-redm-lua`, and Codex opened it for all 14. You only have to update.

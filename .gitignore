@@ -6,3 +6,4 @@ Thumbs.db
 .idea/
 __pycache__/
 trigger-evals/results/
+dist/
