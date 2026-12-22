@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 - A short SKILL.md
+
+- `SKILL.md` only says what to read, half its former size, so every task starts with less that does not concern it. Workflow, defaults, native lookup and memory moved to `skills/common/core.md`, the first file for any resource task.
+- `lua-module.md` keeps what is easy to miss and drops general advice, less than half its former size.
+
 ## 2026-12-22 - Plain Lua modules, and what things cost on a server
 
 - Code that touches no FiveM API now has a path of its own: `lua-module` is the only file it needs, and the rules for resources no longer load with it. In our benchmark runs those rules did not help such code.

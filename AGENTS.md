@@ -2,7 +2,7 @@
 
 Reusable rules and working memory for b3sty RedM/FiveM Lua development.
 
-`SKILL.md` is the single source of truth: trigger scope, modes, workflow, core defaults, and which file to open for which task. Start there. There are no slash commands - the user asks in plain words and `SKILL.md` routes the request.
+`SKILL.md` is the single source of truth for what to read: trigger scope, modes, and which file to open for which task. Start there; keep it to navigation, since every task loads it. Workflow and the defaults for every resource task are in `skills/common/core.md`. There are no slash commands - the user asks in plain words and `SKILL.md` routes the request.
 
 The rest of the repo:
 

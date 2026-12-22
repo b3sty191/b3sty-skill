@@ -15,6 +15,8 @@ REQUIRED_PATHS = [
     "AGENTS.md",
     "README.md",
     "agents/openai.yaml",
+    "skills/common/core.md",
+    "skills/common/lua-module.md",
     "skills/common/style.md",
     "skills/common/fxserver.md",
     "skills/common/native-rules.md",
