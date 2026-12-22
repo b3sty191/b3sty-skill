@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-22 - Plain Lua modules, and what things cost on a server
+
+- Code that touches no FiveM API now has a path of its own: `lua-module` is the only file it needs, and the rules for resources no longer load with it. In our benchmark runs those rules did not help such code.
+- `performance.md` has a table of what common operations cost, timed on a real FXServer: an export call 29 us, a local event 14 us, a thread 4 us, a function call 0.02 us.
+
 ## 2026-12-22 - Client side, voice, colshapes and server natives, read from the FXServer source
 
 ### What this update helps with

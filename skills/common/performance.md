@@ -36,6 +36,32 @@ end
 - Many timers: drive many deadlines from one thread (`skills/common/runtime.md` -> Threads And Waits).
 - Algorithm first: replace all-pairs scans with a spatial index, per-tick sorting with a heap or wheel, full recomputation with incremental updates on flat arrays - then micro-tune. Re-measure every change under each load shape the resource sees (idle, crowded, bursty); a win on one shape can be a several-fold loss on another.
 
+## What Things Cost On A Server
+
+Timed on FXServer build 38435 (Linux) with a resource that repeats one operation. Another CPU moves the numbers, hardly their ratios.
+
+| Operation | Time |
+|---|---|
+| one turn of a small arithmetic loop | 8 ns |
+| call of a local Lua function | 21 ns |
+| new two-element table | 0.12 us |
+| native (`GetGameTimer`, `GetResourceState`, `GetConvarInt`) | 0.1 - 0.4 us |
+| `string.format` with two values | 0.6 us |
+| `msgpack.pack` of a table with four fields | 1 us |
+| `GlobalState.key = number`, before any recipient | 1 us |
+| `TriggerClientEvent` with four values, before any recipient | 2 us |
+| `TriggerEvent` nobody handles | 2 us |
+| `CreateThread`, `coroutine.wrap` | 4 us |
+| `TriggerEvent` with one local handler; each further handler | 14 us; 10 us |
+| `json.encode` of 40 rows with four fields | 21 us |
+| `exports.resource:fn(x)` | 29 us |
+| `msgpack.pack`, `msgpack.unpack` of those 40 rows | 34 us, 69 us |
+
+- Inside one resource call functions, not its own events or exports: an export call costs as much as a thousand function calls.
+- Across resources ask once for a list, not once per item. 200 export calls in one tick are 6 ms of its 50 ms.
+- A thread or timer per player or item is for things that wait a long time; short work for many belongs in one loop.
+- Arguments are packed for every call, also `TriggerClientEvent` to one player at a time. Several changes for one player in one tick belong in one event.
+
 ## Cleanup
 
 - On player drop or resource stop, clean entities, objects, peds, vehicles, blips, zones, NUI focus, timers, callback entries, throttle tables, queue entries, state bags, local state, and player caches.

@@ -6,7 +6,9 @@ description: "b3sty rules for writing, refactoring, reviewing/auditing, debuggin
 # b3sty Skill
 
 Rules and working memory for RedM/FiveM Lua resources. The user just asks in plain words; there are no commands.
-Core Defaults apply to every task. Open a mode or routed file only when its triggers match - never preload.
+Core Defaults apply to every task on a resource. Open a mode or routed file only when its triggers match - never preload.
+
+**Plain Lua is different.** Code that calls no native, event or export (a data structure, scheduler, parser, geometry, matching, pricing or rule engine, a module behind injected adapters) needs `skills/common/lua-module.md` and nothing else here: skip the modes, the routing table and Core Defaults.
 
 ## Modes
 
@@ -35,7 +37,8 @@ A bare name is a file in `skills/common/` (`nui` is `skills/common/nui.md`); oth
 
 | Open | Triggers |
 |---|---|
-| security-performance | **start here**: server events, callbacks, commands, exports, NUI callbacks, state sync, database mutations, rewards, items, money, permissions, cooldowns, hot loops; event trust boundary, payload validation, throttles, callback safety, atomic state changes, identifier trust, SQL injection, persistence |
+| lua-module | **only file for plain Lua**: a self-contained module or algorithm that calls no native, event or export |
+| security-performance | **start here for a resource**: server events, callbacks, commands, exports, NUI callbacks, state sync, database mutations, rewards, items, money, permissions, cooldowns, hot loops; event trust boundary, payload validation, throttles, callback safety, atomic state changes, identifier trust, SQL injection, persistence |
 | give-value-hardening | shops, inventory, give-item, economy, rewards, crafting, trades, payouts, dupes, anti-cheat on value, give-value checklist, admin/ACE gating, audit trails, abuse response |
 | client-input-validation | anti-cheat on client-reported data: state bags, custom sync, NUI payloads, client entity handles/net IDs, coords/distance, built-in client events (`weaponDamageEvent`, `startProjectileEvent`, `ptFxEvent`, `explosionEvent`) |
 | server-hardening | `server.cfg` convars, secrets/convar exposure, operator/txAdmin/database access, `SetHttpHandler` endpoints, resource sandbox, third-party resource vetting, security logging |
