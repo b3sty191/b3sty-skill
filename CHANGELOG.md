@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-23 - Codex finds the skill by itself again
+
+- Codex 0.176 and later show the model only the names of skills, and `b3sty-skill` does not say what it is for: in our test Codex opened it for 2 of 14 FiveM requests. The skill now carries a second name that only Codex lists, `fivem-redm-lua`, and Codex opened it for all 14. You only have to update.
+- The base rules are back in `SKILL.md`. For a day they had a file of their own, and at low effort Claude often skipped it.
+- The description names questions too, not only tasks.
+
 ## 2026-12-23 - What your agent learns survives an update
 
 - When your agent finds a native that misbehaves, or fixes the same error once more, it now notes that in your project (`AGENTS.md`, `CLAUDE.md` or your docs). Until now it wrote into the skill's own `memory/` folder, which `npx skills update` replaces, so the notes were lost.

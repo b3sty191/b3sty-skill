@@ -11,7 +11,7 @@ Lookup Workflow · Search Recipes · Reading A Doc Entry · RedM Confidence Poli
 1. Pick the reference for the target game; never assume a native exists or behaves the same in the other game.
 2. `rg` the entry (recipes below) rather than opening the file, and read it whole: hash, return type, params, behavior, notes, and (RedM) build + confidence.
 3. Check `memory/common/native-bugs.md` and the matching `memory/fivem/` or `memory/redm/` file for known quirks before trusting documented behavior.
-4. Write the call with the rules below, verify in game (Verification Loop), and note new quirks in the project (`skills/common/core.md` -> Memory).
+4. Write the call with the rules below, verify in game (Verification Loop), and note new quirks in the project (`SKILL.md` -> Memory).
 
 ## Search Recipes
 
@@ -34,7 +34,7 @@ Headings are `` ### `NATIVE_NAME` ``; use `.` in the pattern to avoid shell-esca
 - `high` — trust for normal use; sanity-check the effect on first run.
 - `medium` / `inferred` — a hypothesis: test in game before shipping, never put server authority or valuable outcomes on it.
 - `low` — verify everything in game first; prefer a `documented`/`high` alternative.
-- Note in the project what testing confirms or refutes (`skills/common/core.md` -> Memory).
+- Note in the project what testing confirms or refutes (`SKILL.md` -> Memory).
 
 ## Name Conversion (Docs To Lua)
 

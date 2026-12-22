@@ -10,12 +10,14 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Codex lists skills by name only; this second name says FiveM and leads to SKILL.md.
+CODEX_SIGNPOST = "codex/fivem-redm-lua/SKILL.md"
 REQUIRED_PATHS = [
     "SKILL.md",
     "AGENTS.md",
     "README.md",
     "agents/openai.yaml",
-    "skills/common/core.md",
+    CODEX_SIGNPOST,
     "skills/common/lua-module.md",
     "skills/common/style.md",
     "skills/common/fxserver.md",
@@ -112,8 +114,9 @@ def check_skill_frontmatter(skill_text: str, failures: list[str]) -> None:
 
 
 def check_modes(failures: list[str]) -> None:
-    # Modes, not nested SKILL.md files: a skill folder may hold only one SKILL.md.
-    nested = [p for p in ROOT.rglob("SKILL.md") if p != ROOT / "SKILL.md" and ".git" not in p.parts]
+    # Modes, not nested SKILL.md files: claude.ai takes a zip with exactly one, so it has to leave the signpost out.
+    allowed = {ROOT / "SKILL.md", ROOT / CODEX_SIGNPOST}
+    nested = [p for p in ROOT.rglob("SKILL.md") if p not in allowed and ".git" not in p.parts]
     for path in nested:
         fail(f"Nested SKILL.md breaks skill upload: {path.relative_to(ROOT).as_posix()}", failures)
     for mode_path in sorted((ROOT / "modes").glob("*.md")):
@@ -185,7 +188,7 @@ def check_backticked_paths(markdown_path: Path, failures: list[str]) -> None:
             fail(f"{relative} references missing path: {normalized}", failures)
 
 
-SECTION_REF = re.compile(r"`((?:skills|memory|references)/[^`]+\.md)` -> ([^\n]+)")
+SECTION_REF = re.compile(r"`((?:(?:skills|memory|references)/[^`]+|SKILL)\.md)` -> ([^\n]+)")
 _HEADING_CACHE: dict[Path, set[str]] = {}
 
 
