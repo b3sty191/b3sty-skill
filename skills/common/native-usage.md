@@ -11,7 +11,7 @@ Lookup Workflow · Search Recipes · Reading A Doc Entry · RedM Confidence Poli
 1. Pick the reference for the target game; never assume a native exists or behaves the same in the other game.
 2. `rg` the entry (recipes below) rather than opening the file, and read it whole: hash, return type, params, behavior, notes, and (RedM) build + confidence.
 3. Check `memory/common/native-bugs.md` and the matching `memory/fivem/` or `memory/redm/` file for known quirks before trusting documented behavior.
-4. Write the call with the rules below, verify in game (Verification Loop), and record new quirks in `memory/` with date and game build.
+4. Write the call with the rules below, verify in game (Verification Loop), and note new quirks in the project (`skills/common/core.md` -> Memory).
 
 ## Search Recipes
 
@@ -34,7 +34,7 @@ Headings are `` ### `NATIVE_NAME` ``; use `.` in the pattern to avoid shell-esca
 - `high` — trust for normal use; sanity-check the effect on first run.
 - `medium` / `inferred` — a hypothesis: test in game before shipping, never put server authority or valuable outcomes on it.
 - `low` — verify everything in game first; prefer a `documented`/`high` alternative.
-- Record what testing confirms or refutes in `memory/redm/native-bugs.md` with date and game build.
+- Note in the project what testing confirms or refutes (`skills/common/core.md` -> Memory).
 
 ## Name Conversion (Docs To Lua)
 
@@ -155,7 +155,7 @@ Many RDR3 natives pack args or results into one struct pointer instead of discre
   Citizen.InvokeNative(0x733077295AB51304 --[[_ADD_COVER_BLOCKING_AREA]], packed)
   ```
 - Output structs: size the buffer generously, call the native, read fields at the matching offsets (`string.unpack`, or DataView `GetInt32`/`GetFloat32`/`GetInt64`).
-- An undersized buffer or wrong layout can crash the client: verify the layout from the doc Notes, test in game, and record the confirmed layout and helper used (`string.pack` or `dataview.lua`) in `memory/redm/native-bugs.md`.
+- An undersized buffer or wrong layout can crash the client: verify the layout from the doc Notes, test in game, and put the confirmed layout and helper used (`string.pack` or `dataview.lua`) in a comment at the call.
 - Prefer a non-struct alternative when one exists — struct natives are a last resort given the extra helper and crash risk. Wrap unavoidable ones in one controller method so layout and helper assumption live in exactly one place.
 
 ## Client, Server, And Shared Context
@@ -171,7 +171,7 @@ Many RDR3 natives pack args or results into one struct pointer instead of discre
 - RedM entries carry a minimum `build` (e.g. `build 1207`); FiveM natives may need a newer GTA V build than the server enforces. The running build must satisfy the minimum.
 - Client: compare `GetGameBuildNumber()` against it. Server: `GetGameBuildNumber()` returns 0, so read the enforced build with `GetConvarInt('sv_enforceGameBuild', 0)`, treating 0 as the server default or unknown build, then verify behavior.
 - Guard optional newer-build natives with a build check and an explicit fallback instead of letting them fail silently on older servers.
-- When behavior differs by build, record the build number in the `memory/` entry — the templates already require the `Game build:` field.
+- When behavior differs by build, put the build number in the note.
 
 ## Wrappers And LuaDoc
 
@@ -188,9 +188,9 @@ Many RDR3 natives pack args or results into one struct pointer instead of discre
       return GetVehiclePedIsIn(ped, false)
   end
   ```
-- Add LuaDoc `---@param`/`---@return` to wrappers whose parameter meaning is not obvious, matching `skills/common/native-rules.md`, and reference the `memory/` entry above a wrapper that encodes a workaround so the reason survives review.
+- Add LuaDoc `---@param`/`---@return` to wrappers whose parameter meaning is not obvious, matching `skills/common/native-rules.md`, and say above a wrapper that encodes a workaround what it works around, so the reason survives review.
 - Caching, loop hygiene, and per-frame budgets stay in `skills/common/native-rules.md` — do not duplicate them here.
 
 ## Verification Loop
 
-Before finishing native-heavy work: name/hash/param order/return type match the doc entry for the **target game**; the call runs on the right side and the running build meets the native's minimum; `memory/common/native-bugs.md` and the game-specific `memory/` file were checked; marshalling follows the pitfalls above (float subtype for floats, integer subtype for ints/hashes/handles, no BOOL `== true`, `Citizen.ResultAsInteger()` on ints that can be 0, `Citizen.ReturnResultAnyway()` with pointer markers, right `Citizen.ResultAs*`, struct buffer matching the layout); the effect was observed in game (or the closest repro) with no console errors; new quirks, refuted entries, or build-specific behavior were recorded in the right `memory/` namespace with date and game build.
+Before finishing native-heavy work: name/hash/param order/return type match the doc entry for the **target game**; the call runs on the right side and the running build meets the native's minimum; `memory/common/native-bugs.md` and the game-specific `memory/` file were checked; marshalling follows the pitfalls above (float subtype for floats, integer subtype for ints/hashes/handles, no BOOL `== true`, `Citizen.ResultAsInteger()` on ints that can be 0, `Citizen.ReturnResultAnyway()` with pointer markers, right `Citizen.ResultAs*`, struct buffer matching the layout); the effect was observed in game (or the closest repro) with no console errors; new quirks, refuted entries, or build-specific behavior were noted in the project with date and game build.
