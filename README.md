@@ -41,9 +41,9 @@ Fix this error: attempt to index a nil value (local 'xPlayer')
 
 | Path | What it is |
 |---|---|
-| `SKILL.md` | entry point: triggers, workflow, core defaults, and which file to open per task |
+| `SKILL.md` | entry point: triggers, and which file to open per task |
 | `modes/` | one file per workflow - review/audit, new resource, performance, ideation |
-| `skills/` | the stable rules: common, plus FiveM-only and RedM-only |
+| `skills/` | the stable rules: common, plus FiveM-only and RedM-only; `common/core.md` holds the workflow and defaults of every resource task |
 | `memory/` | learned facts with date and game build (native bugs, errors, patterns) |
 | `references/` | generated native dumps, `server.cfg.example`, the audit findings schema |
 | `scripts/` | package validators and the audit ledger/findings checkers |
