@@ -58,7 +58,15 @@ git -C ~/.claude/skills/b3sty-skill pull   # git clone install
 
 Plugin installs update from the `/plugin` menu in Claude Code.
 
-`npx skills update` replaces the skill's whole folder. Versions before 23 December 2026 let the agent add its own notes under `memory/`; copy those out before you update from one of them.
+**Once, when you update from a version before 23 December 2026:** those let the agent write its own notes into the skill's `memory/` folder, and the update drops them. Save the folder first, then ask your agent to move what was added there into your project's notes:
+
+```bash
+cp -r ~/.agents/skills/b3sty-skill/memory ~/b3sty-skill-notes
+```
+
+- Installed in one project: the folder is `.agents/skills/b3sty-skill/memory` in that project.
+- Git clone: `git pull` stops instead of dropping notes. Save the folder, run `git checkout -- memory`, pull again.
+- Plugin: nothing to save first. Claude Code keeps the old version under `~/.claude/plugins/cache/b3sty/b3sty-skill/` for 14 days.
 
 ## Maintenance
 
