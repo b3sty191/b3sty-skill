@@ -21,7 +21,13 @@ What each update changes: [CHANGELOG.md](CHANGELOG.md).
 npx skills add b3sty191/b3sty-skill --skill b3sty-skill
 ```
 
-**OpenAI Codex** - ask Codex: `Use $skill-installer to install from repo b3sty191/b3sty-skill path . with name b3sty-skill`, then restart it. Codex picks the skill up by itself for FiveM and RedM work, under the name `fivem-redm-lua`; `$b3sty-skill` calls it directly.
+**OpenAI Codex** - from any terminal, then restart Codex:
+
+```bash
+npx skills add b3sty191/b3sty-skill --skill b3sty-skill -g -a codex
+```
+
+Codex picks the skill up by itself for FiveM and RedM work, under the name `fivem-redm-lua`; `$b3sty-skill` calls it directly.
 
 **claude.ai** (web and desktop app) - download [b3sty-skill.zip](https://github.com/b3sty191/b3sty-skill/releases/download/claude-ai/b3sty-skill.zip) and upload it in Claude under Customize > Skills. The file follows every change here; to update, upload it again. A zip of this repo does not work there.
 
@@ -55,11 +61,11 @@ Fix this error: attempt to index a nil value (local 'xPlayer')
 ## Updating
 
 ```bash
-npx skills update                      # skills.sh install
+npx skills update                      # skills.sh and Codex
 git -C ~/.claude/skills/b3sty-skill pull   # git clone install
 ```
 
-Plugin installs update from the `/plugin` menu in Claude Code.
+Plugin installs update from the `/plugin` menu in Claude Code. An install made inside Codex with `$skill-installer` cannot update: delete `~/.codex/skills/b3sty-skill`, then install it as above.
 
 **Once, when you update from a version before 23 December 2026:** those let the agent write its own notes into the skill's `memory/` folder, and the update drops them. Save the folder first, then ask your agent to move what was added there into your project's notes:
 
@@ -68,6 +74,7 @@ cp -r ~/.agents/skills/b3sty-skill/memory ~/b3sty-skill-notes
 ```
 
 - Installed in one project: the folder is `.agents/skills/b3sty-skill/memory` in that project.
+- Installed with `$skill-installer`: the folder is `~/.codex/skills/b3sty-skill/memory`.
 - Git clone: `git pull` stops instead of dropping notes. Save the folder, run `git checkout -- memory`, pull again.
 - Plugin: nothing to save first. Claude Code keeps the old version under `~/.claude/plugins/cache/b3sty/b3sty-skill/` for 14 days.
 
