@@ -32,5 +32,5 @@ Policy layer for native calls. Mechanics — doc entry to Lua call, name convers
 
 ## Debugging
 
-- Record shared native issues and workarounds in `memory/common/native-bugs.md`, game-specific ones in `memory/fivem/` or `memory/redm/`.
+- Note native issues and workarounds in the project (`skills/common/core.md` -> Memory).
 - Include native name, hash, runtime, symptom, and fix.

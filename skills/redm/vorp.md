@@ -2,7 +2,7 @@
 
 Use when a RedM resource runs on VORP (`vorp_core`, `vorp_inventory`). Cross-framework shapes and the bridge stay in `skills/common/frameworks.md`; this file is the VORP depth.
 
-Verified against VORPCORE source, 2026-11-24: `vorp_core-lua` v3.4 (`312466f`), `vorp_inventory-lua` v4.5 (`0f8f6d5`), `vorp_lib` v0.5 (`690bd2e`). Re-check signatures against the installed version; record differences in `memory/redm/`.
+Verified against VORPCORE source, 2026-11-24: `vorp_core-lua` v3.4 (`312466f`), `vorp_inventory-lua` v4.5 (`0f8f6d5`), `vorp_lib` v0.5 (`690bd2e`). Re-check signatures against the installed version; note differences in the project (`skills/common/core.md` -> Memory).
 
 ## Start Order
 

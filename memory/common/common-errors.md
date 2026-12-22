@@ -1,6 +1,6 @@
 # Common Errors
 
-Track common errors and fixes here.
+Recurring Lua and resource errors with their fixes.
 
 ## Lua `not` Precedence In Comparisons
 
@@ -107,15 +107,3 @@ Track common errors and fixes here.
 - Prevention: `skills/common/fxserver-components.md` -> Hooks And Process Lifecycle. To find the culprit, map the faulting address to a library with gdb `info proc mappings`, then `addr2line -e <lib>.dbg <pc - load base>`.
 - Date: 2026-11-26
 - Game build: n/a (server artifact 38781)
-
-## Template
-
-Copy this block when adding a new entry, then fill it in. Leave it blank intentionally - it is a skeleton for future entries, not a real error.
-
-- Error:
-- Context:
-- Cause:
-- Fix:
-- Prevention:
-- Date:
-- Game build:

@@ -1,6 +1,6 @@
 # b3sty-skill Agent Guide
 
-Reusable rules and working memory for b3sty RedM/FiveM Lua development.
+Reusable rules and learned facts for b3sty RedM/FiveM Lua development.
 
 `SKILL.md` is the single source of truth for what to read: trigger scope, modes, and which file to open for which task. Start there; keep it to navigation, since every task loads it. Workflow and the defaults for every resource task are in `skills/common/core.md`. There are no slash commands - the user asks in plain words and `SKILL.md` routes the request.
 
@@ -18,7 +18,8 @@ The rest of the repo:
 
 - Prefer existing project patterns before adding new abstractions.
 - Keep changes small, direct, and easy to review.
-- Record recurring fixes or patterns in the right `memory/` namespace (include date and game build).
+- When working on this repository, record recurring fixes or patterns in the right `memory/` namespace; its README has the template. An agent using an installed copy notes them in the user's project instead (`skills/common/core.md` -> Memory), because an update replaces the copy.
+- Write `skills/` and `memory/` in English.
 - Keep `skills/` focused on rules reused across projects; keep `memory/` focused on learned facts, cross-linking to `skills/` instead of duplicating rule text.
 - Keep large generated reference files in `references/`; do not duplicate their content into `skills/` or `memory/`.
 - Run `scripts/validate_b3sty_skill.py` and the `skill-creator` `quick_validate.py` check before publishing changes.

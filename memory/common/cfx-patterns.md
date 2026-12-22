@@ -17,7 +17,6 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
 - Linked Trade Save Pattern
 - Build-Aside Reload Pattern
 - Net Event Guard Injection Pattern
-- Template
 
 ## Table Controller Pattern
 
@@ -354,13 +353,3 @@ Reusable FXServer/CfxLua patterns, for both RedM and FiveM unless noted.
   - Resources started before the installer (its dependencies, or anything ensured earlier) take the guard only on their next full start; an installer with no dependencies, ensured first, covers everything on the same boot.
   - One wrapper per handler double-charges limits when a resource has 2+ handlers on one event: register one raw handler per event and fan out, each in its own `Citizen.CreateThreadNow` like the scheduler.
   - Reference implementation with offline tests: `txData/Script/examples/crest_skillissue` (example copy outside `resources/`: `guard.lua`, `core/installer.lua`, `DOCS.md` guard section, `lua5.4 tests/run.lua`).
-
-## Template
-
-Copy this block when adding a new entry, then fill it in. Leave it blank intentionally - it is a skeleton for future patterns, not a real pattern.
-
-- Pattern:
-- Use when:
-- Avoid when:
-- Example:
-- Notes:

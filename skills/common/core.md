@@ -10,7 +10,7 @@ Read this first for any work on a FiveM or RedM resource, then the files `SKILL.
 4. Public server events, callbacks, commands, exports, NUI callbacks, inter-resource calls: untrusted boundaries.
 5. Verify uncertain native names, hashes, signatures, game differences against the matching native reference first.
 6. Verify concretely: start/load order, event names, server validation, cleanup paths, hot paths, manual repro steps.
-7. Record recurring fixes and newly verified engine quirks in the right `memory/` namespace, with date and game build.
+7. Note recurring fixes and newly verified engine quirks in the project, never in this skill's folder (Memory, below).
 
 ## Core Defaults
 
@@ -42,7 +42,9 @@ Natives: `references/natives/fivem-gta5-natives.md` (FiveM/GTA V) and `reference
 
 ## Memory
 
-Read when debugging or reusing a learned pattern; write after a recurring fix or a newly verified quirk. Entries carry date and game build, cross-link `skills/` for the stable rule, and never duplicate rule text.
+`memory/` holds learned facts that ship with this skill. Read it when debugging or reusing a learned pattern; never write to it: an update replaces the folder and the note is gone.
+
+What you learn yourself (a recurring fix, a newly verified quirk) goes into the project, with date and game build: the notes its agents read (`AGENTS.md`, `CLAUDE.md`) or its docs. If it has none, put the note in your reply; create the file (`CLAUDE.md` for Claude Code, else `AGENTS.md`) when the user asked to keep it.
 
 - `memory/common/` - `native-bugs.md` (native issues and workarounds), `common-errors.md` (recurring Lua/resource errors and fixes), `cfx-patterns.md` (reusable FXServer/CfxLua patterns: controller, index map, cleanup, config split, persistence), `security-performance.md` (learned patterns, quick-reference checklists).
 - `memory/fivem/`, `memory/redm/` - game-specific namespaces: `README.md` plus `native-bugs.md` for game-only native issues (e.g. `SetPedAmmoByType` reserve ammo).

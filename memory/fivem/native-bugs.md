@@ -1,6 +1,6 @@
 # FiveM Native Bugs
 
-GTA V / FiveM-only native issues. Bugs that reproduce in both games go in `memory/common/native-bugs.md`.
+GTA V / FiveM-only native issues. Bugs that reproduce in both games are in `memory/common/native-bugs.md`.
 
 ## `AddBlipForArea` Ignores `SetBlipAsShortRange`
 
@@ -25,16 +25,3 @@ GTA V / FiveM-only native issues. Bugs that reproduce in both games go in `memor
 - Fix / workaround: avoid known crashing mask drawables right after `SetPedHeadBlendData`. Gate/test mask drawables, avoid the sequence in bulk appearance apply paths, and prefer a staged apply with rollback/fallback for risky masks.
 - Notes: reported repro uses `mp_m_freemode_01`, mask component `1`, drawable `28`, texture `0`; disabling the `SetPedHeadBlendData` path avoids the crash.
 - Source: citizenfx/fivem#4037.
-
-## Template
-
-Copy this block when adding a new entry, then fill it in. Leave it blank intentionally - it is a skeleton for future entries, not a real bug.
-
-- Native:
-- Runtime:
-- Game build:
-- Date:
-- Symptom:
-- Cause:
-- Fix / workaround:
-- Notes:

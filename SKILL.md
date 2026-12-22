@@ -5,7 +5,7 @@ description: "b3sty rules for writing, refactoring, reviewing/auditing, debuggin
 
 # b3sty Skill
 
-Rules and working memory for RedM/FiveM Lua. The user just asks in plain words; there are no commands. This file only says what to read.
+Rules and learned facts for RedM/FiveM Lua. The user just asks in plain words; there are no commands. This file only says what to read.
 
 - **Plain Lua**: the code calls no native, event or export (a data structure, scheduler, parser, geometry, matching, pricing or rule engine, a module behind injected adapters). Read `skills/common/lua-module.md` and nothing else. Stop here.
 - **A resource**: everything else. Read `skills/common/core.md` first, then the mode and the files below whose triggers match. Never preload.

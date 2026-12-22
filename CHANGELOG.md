@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-23 - What your agent learns survives an update
+
+- When your agent finds a native that misbehaves, or fixes the same error once more, it now notes that in your project (`AGENTS.md`, `CLAUDE.md` or your docs). Until now it wrote into the skill's own `memory/` folder, which `npx skills update` replaces, so the notes were lost.
+- Already using the skill? Copy out anything your agent added under `memory/` before you update.
+
 ## 2026-12-22 - A short SKILL.md
 
 - `SKILL.md` only says what to read, half its former size, so every task starts with less that does not concern it. Workflow, defaults, native lookup and memory moved to `skills/common/core.md`, the first file for any resource task.
