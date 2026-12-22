@@ -2,7 +2,7 @@
 
 Use for overextended resources beyond the `lib` runtime: **ox_inventory** (items, stashes, shops) and **ox_target** (interaction zones). `lib` itself (callbacks, `lib.zones`, notify, context menus) is in `skills/common/ox-lib.md`; which inventory a framework runs is in `skills/common/frameworks.md` -> Items; give-value security still applies on top (`skills/common/give-value-hardening.md` -> Give-Value Event Hardening).
 
-API shapes change between versions: confirm against the installed version's source before relying on an export or hook payload, and note verified differences in the project (`skills/common/core.md` -> Memory).
+API shapes change between versions: confirm against the installed version's source before relying on an export or hook payload, and note verified differences in the project (`SKILL.md` -> Memory).
 
 ## ox_inventory Is Server-Authoritative - Use Its Exports
 

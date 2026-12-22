@@ -21,7 +21,7 @@ What each update changes: [CHANGELOG.md](CHANGELOG.md).
 npx skills add b3sty191/b3sty-skill --skill b3sty-skill
 ```
 
-**OpenAI Codex** - ask Codex: `Use $skill-installer to install from repo b3sty191/b3sty-skill path . with name b3sty-skill`, restart it, then invoke `$b3sty-skill`.
+**OpenAI Codex** - ask Codex: `Use $skill-installer to install from repo b3sty191/b3sty-skill path . with name b3sty-skill`, then restart it. Codex picks the skill up by itself for FiveM and RedM work, under the name `fivem-redm-lua`; `$b3sty-skill` calls it directly.
 
 **Git clone** (any agent that reads skill folders) - clone into your skills directory, e.g. `git clone https://github.com/b3sty191/b3sty-skill.git ~/.claude/skills/b3sty-skill`, then restart the agent. Clone rather than copy: a copy goes stale silently and misses security fixes. If the repo is private, the install needs GitHub credentials or `GITHUB_TOKEN` / `GH_TOKEN`.
 
@@ -41,9 +41,10 @@ Fix this error: attempt to index a nil value (local 'xPlayer')
 
 | Path | What it is |
 |---|---|
-| `SKILL.md` | entry point: triggers, and which file to open per task |
+| `SKILL.md` | entry point: what every resource task needs, and which file to open per task |
 | `modes/` | one file per workflow - review/audit, new resource, performance, ideation |
-| `skills/` | the stable rules: common, plus FiveM-only and RedM-only; `common/core.md` holds the workflow and defaults of every resource task |
+| `skills/` | the stable rules: common, plus FiveM-only and RedM-only |
+| `codex/` | the name Codex finds the skill by; Codex shows its model no descriptions |
 | `memory/` | learned facts with date and game build (native bugs, errors, patterns); what your agent learns itself goes into your project's notes |
 | `references/` | generated native dumps, `server.cfg.example`, the audit findings schema |
 | `scripts/` | package validators and the audit ledger/findings checkers |

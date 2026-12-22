@@ -10,12 +10,14 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Codex lists skills by name only; this second name says FiveM and leads to SKILL.md.
+CODEX_SIGNPOST = "codex/fivem-redm-lua/SKILL.md"
 REQUIRED_PATHS = [
     "SKILL.md",
     "AGENTS.md",
     "README.md",
     "agents/openai.yaml",
-    "skills/common/core.md",
+    CODEX_SIGNPOST,
     "skills/common/lua-module.md",
     "skills/common/style.md",
     "skills/common/fxserver.md",
@@ -70,6 +72,7 @@ REQUIRED_PATHS = [
     "references/server.cfg.example",
     ".github/workflows/validate.yml",
     ".claude-plugin/marketplace.json",
+    ".claude-plugin/plugin.json",
 ]
 
 
@@ -112,8 +115,9 @@ def check_skill_frontmatter(skill_text: str, failures: list[str]) -> None:
 
 
 def check_modes(failures: list[str]) -> None:
-    # Modes, not nested SKILL.md files: a skill folder may hold only one SKILL.md.
-    nested = [p for p in ROOT.rglob("SKILL.md") if p != ROOT / "SKILL.md" and ".git" not in p.parts]
+    # Modes, not nested SKILL.md files: claude.ai takes a zip with exactly one, so it has to leave the signpost out.
+    allowed = {ROOT / "SKILL.md", ROOT / CODEX_SIGNPOST}
+    nested = [p for p in ROOT.rglob("SKILL.md") if p not in allowed and ".git" not in p.parts]
     for path in nested:
         fail(f"Nested SKILL.md breaks skill upload: {path.relative_to(ROOT).as_posix()}", failures)
     for mode_path in sorted((ROOT / "modes").glob("*.md")):
@@ -185,7 +189,7 @@ def check_backticked_paths(markdown_path: Path, failures: list[str]) -> None:
             fail(f"{relative} references missing path: {normalized}", failures)
 
 
-SECTION_REF = re.compile(r"`((?:skills|memory|references)/[^`]+\.md)` -> ([^\n]+)")
+SECTION_REF = re.compile(r"`((?:(?:skills|memory|references)/[^`]+|SKILL)\.md)` -> ([^\n]+)")
 _HEADING_CACHE: dict[Path, set[str]] = {}
 
 
@@ -255,6 +259,22 @@ def check_marketplace_json(failures: list[str]) -> None:
         fail(".claude-plugin/marketplace.json must define the b3sty-skill plugin", failures)
 
 
+def check_plugin_json(failures: list[str]) -> None:
+    path = ROOT / ".claude-plugin/plugin.json"
+    if not path.exists():
+        return  # reported by check_required_paths
+    try:
+        data = json.loads(read_text(path))
+    except json.JSONDecodeError as exc:
+        fail(f".claude-plugin/plugin.json is not valid JSON: {exc}", failures)
+        return
+    # Without this key Claude Code scans skills/ only and `claude plugin eval` runs with no skill at all.
+    if data.get("skills") != ["./"]:
+        fail('.claude-plugin/plugin.json must set "skills": ["./"], the root SKILL.md', failures)
+    if "version" in data:
+        fail(".claude-plugin/plugin.json must not pin a version: users would stop getting updates", failures)
+
+
 def check_memory_readmes(failures: list[str]) -> None:
     for relative in ["memory/common/README.md", "memory/fivem/README.md", "memory/redm/README.md"]:
         text = read_text(ROOT / relative)
@@ -284,6 +304,7 @@ def main() -> int:
     check_skill_frontmatter(skill_text, failures)
     check_openai_yaml(failures)
     check_marketplace_json(failures)
+    check_plugin_json(failures)
     check_memory_readmes(failures)
     check_reference_toc(failures)
     check_modes(failures)

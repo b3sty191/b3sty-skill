@@ -12,11 +12,14 @@ This directory is separate from `evals/` (the planted-bug review benchmark), so
 always pass `--eval-dir`:
 
 ```bash
-claude plugin eval . --eval-dir trigger-evals                      # 8 cases x 3 runs x 2 arms
-claude plugin eval . --eval-dir trigger-evals --case 'trigger-*' --runs 1   # quick check
+claude plugin eval . --eval-dir trigger-evals --output-dir /tmp/b3sty-evals     # 8 cases x 3 runs x 2 arms
+claude plugin eval . --eval-dir trigger-evals --output-dir /tmp/b3sty-evals --case 'trigger-*' --runs 1   # quick check
 ```
+
+`--output-dir` has to be outside this repo: the whole repo is the skill, and
+Claude Code refuses to write results into a skill.
 
 Needs Claude Code 2.1.269 or later and your normal model credentials: every run
 is a real model call billed to you, so the full suite is 48 runs. In CI add
 `--trust-plugin --no-publish --json results.json --threshold 1.0` and pin
-`--model`. Results land in `trigger-evals/results/` (git-ignored).
+`--model`.

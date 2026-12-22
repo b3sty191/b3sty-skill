@@ -32,5 +32,5 @@ Policy layer for native calls. Mechanics — doc entry to Lua call, name convers
 
 ## Debugging
 
-- Note native issues and workarounds in the project (`skills/common/core.md` -> Memory).
+- Note native issues and workarounds in the project (`SKILL.md` -> Memory).
 - Include native name, hash, runtime, symptom, and fix.
