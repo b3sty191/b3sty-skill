@@ -4,7 +4,7 @@ Use for RedM/FiveM networked entities, entity ownership, routing buckets/instanc
 
 ## Contents
 
-Sides And Authority - Handles And Net IDs - Entity Ownership - Routing Buckets - Broadcasting And Scoped Messages - Player Scope - Entity Lifecycle Events - Built-in Client Events - Creating Networked Entities - Debugging - Review Questions
+Sides And Authority - Handles And Net IDs - Entity Ownership - Routing Buckets - Broadcasting And Scoped Messages - State Bag Lifecycle - Player Scope - Entity Lifecycle Events - Built-in Client Events - Creating Networked Entities - Debugging - Review Questions
 
 ## Sides And Authority
 
@@ -62,6 +62,17 @@ Sides And Authority - Handles And Net IDs - Entity Ownership - Routing Buckets -
   ```
 - Prefer state bags to manual broadcasts for replicated visible state: server writes, each client reacts via `AddStateBagChangeHandler` (`skills/common/resource-structure.md` -> State). Clients can write some bags, so keep authoritative values in server memory (`skills/common/network-performance.md` -> State Bags).
 - Keep payloads small; send only the field that changed.
+
+## State Bag Lifecycle
+
+Checked against the CFX native docs (`citizenfx/fivem` `ext/native-decls`, 2026-12-17).
+
+- `AddStateBagChangeHandler(keyFilter, bagFilter, fn)` returns a cookie for `RemoveStateBagChangeHandler`; `nil` filters match everything. The handler gets `bagName, key, value, reserved, replicated`; `bagName` is `player:<serverId>`, `entity:<netId>` or `localEntity:<handle>`.
+- **Inside the handler the bag still holds the old value**: `Entity(entity).state[key]` reads the previous state. Use the `value` argument.
+- A handler cannot reject a change. Validation lives where the write is allowed (`setr sv_stateBagStrictMode true` plus a validated `:server:` request), not in the handler.
+- `GetEntityFromStateBagName(bagName)` returns `0` when the entity does not exist locally - common on clients, because the bag can arrive before the entity is created or after it left scope. Return or wait with a timeout and re-check `DoesEntityExist` after every wait; never index a `0` handle.
+- Clients render from the current value when an entity enters scope and must clean up when it leaves: key local props and blips by `bagName` (`memory/common/cfx-patterns.md` -> Local Attached Prop Pattern) and remove them on a `nil` value, on entity removal and on `onResourceStop`.
+- Keep handlers cheap: they run for every matching change on every client in scope. Filter by key, never register a `nil, nil` handler for gameplay logic.
 
 ## Player Scope
 

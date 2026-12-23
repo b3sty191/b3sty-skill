@@ -30,6 +30,15 @@ When you skip, you may offer one line: a wider, rule-checked exploration on requ
 3. **Isolation is the method.** Never run branches one after another in your own context, never pass one branch's output to another - branches that see each other anchor and collapse into one wider thought.
 4. **Keep the b3sty rules out of the generators.** Rules there pull every branch back to the textbook answer; they belong to the critic in Phase 2, which is what keeps the result safe. Prefer a minimal agent type with no file tools.
 
+### Without A Subagent Tool
+
+When no Agent/Task tool is available (some clients, nested agents), run Phase 1 in your own context with these substitutes for isolation, and say in the output that it was a single-context run:
+
+- Write each frame's full list in one go before reading the next frame's vantage, and never edit an earlier list.
+- Rotate the opening word and the scale (player, server, economy, map) per frame, so lists do not start from the same idea.
+- Generate 1.5x the target per frame, then drop every idea that restates one from an earlier frame before Phase 2.
+- Keep the rules out of this step all the same; the critic still applies them.
+
 ### CFX frames
 
 | Frame | Vantage | Tag |

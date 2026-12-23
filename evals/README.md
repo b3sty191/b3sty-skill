@@ -31,13 +31,16 @@ is the answer key, and the validator fails if a fixture says "PLANTED".
   across database awaits, plus 1 decoy.
 - `fivem_admin_tools` (FiveM, ESX + KVP) - 4 defects in staff commands, event
   exposure, JSON input and credit amounts, plus 3 decoys.
+- `fivem_esx_pawnshop` (FiveM, ESX Legacy 1.16) - 4 defects in a pawn shop's
+  sell price, ESX item weight, a server callback and a police job check, plus 2 decoys.
 
 What each defect is lives only in `EXPECTATIONS.json`.
 
 ## Keep the key away from the auditor
 
-An installed copy of the skill (skills.sh, a plugin, a git clone) contains this
-folder, key included. Never benchmark an installed copy, and never run the
+Since 2026-12-17 an install gets only the `b3sty-skill/` folder, without this
+one. An install made earlier, or a clone of the whole repo, still contains it,
+key included. Never benchmark an installed copy, and never run the
 auditor inside this repository. Build a blind workspace instead:
 
 ```bash

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-23 - Money in each framework's unit, restart-safe resources, ESX first
+
+- Money follows the framework: whole dollars for ESX, QBCore and Qbox; integer cents converted at the call for VORP and RSG. "Integer cents everywhere" overcharged 100x on ESX, QBCore and Qbox.
+- The persistence example saved by `source` after a wait, so a player who got that ID meanwhile could lose their data. It now keys saves by identifier and clears per-source state before any yield.
+- Throttles no longer block a player's first action right after a server start; `explosionEvent` coordinates are checked for NaN; a failed purchase takes back a partial grant before refunding.
+- No `dependency` lines by default: FXServer stops a dependent with its provider and never starts it again. Restart-Safe Integration (`skills/common/multi-resource.md`) resolves providers per call and sets up again when a provider restarts.
+- ESX Legacy is the primary framework on FiveM: `skills/fivem/esx.md`, checked against es_extended 1.16.3. Qbox and qb-inventory are in `skills/fivem/qbox.md`; RSG and rsg-inventory are in `skills/redm/rsg.md`. Among other traps: qb-inventory `RemoveItem` with a negative amount adds items, and RSG `user` commands are open to everyone.
+- New notes on the state bag lifecycle (`networking.md`), on RedM peds that stay invisible until they get an outfit, and on ideation without a subagent tool.
+- Audit tools see more: calls split over several lines, dynamic event names, `lib.addCommand`, usable items and inventory hooks. `scripts/search_natives.py` finds a native by name or hash on any OS, `scripts/sync_natives.py` refreshes the FiveM natives into a local cache, and every script prints UTF-8 on a Thai Windows console. CI also runs on Windows.
+- New eval case `fivem_esx_pawnshop`. The VORP decoy now passes the `math.type` rule.
+
 ## 2026-12-23 - A zip for claude.ai
 
 - claude.ai takes one folder with one `SKILL.md`, which a download of this repo is not. [b3sty-skill.zip](https://github.com/b3sty191/b3sty-skill/releases/download/claude-ai/b3sty-skill.zip) is, and it follows every change here.

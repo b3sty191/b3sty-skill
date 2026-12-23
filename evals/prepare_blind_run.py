@@ -41,7 +41,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 KEY = REPO / "evals" / "EXPECTATIONS.json"
 SKILL_ITEMS = ["SKILL.md", "modes", "skills", "memory", "references"]
-SKILL_SCRIPTS = ["scripts/b3sty_audit_ledger.py", "scripts/validate_audit_findings.py"]
+SKILL_SCRIPTS = ["scripts/b3sty_audit_ledger.py", "scripts/validate_audit_findings.py", "scripts/search_natives.py", "scripts/sync_natives.py"]
 KEY_FILE_NAMES = {"EXPECTATIONS.json", "score.py", "prepare_blind_run.py"}
 
 PROMPT = """Use the skill in {skill} (start with its SKILL.md). Review {target} in full-audit mode.

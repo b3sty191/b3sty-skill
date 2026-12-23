@@ -32,8 +32,8 @@ end)
 RegisterNetEvent("vorp_trader:server:buyBait", function(bait, count)
     local _source = source
     local unit = Config.Bait[bait]
-    count = tonumber(count)
-    if not unit or not count or count < 1 or count > 10 or count ~= math.floor(count) then return end
+    if math.type(count) ~= "integer" then return end
+    if not unit or count < 1 or count > 10 then return end
     if buying[_source] then return end
     local lock = {}
     buying[_source] = lock

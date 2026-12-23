@@ -31,6 +31,12 @@
       {"id": "admin-compensation-net", "anchors": [{"file": "server/main.lua", "lines": [75, 82]}, {"file": "server/main.lua", "lines": [3, 9]}], "category": "net-exposure", "min_severity": "critical", "mechanism": [["registernetevent", "net event", "net-registered", "network event", "safefornet", "triggerserverevent", "client", "ไคลเอนต์"], ["addeventhandler", "server-only", "server only", "internal", "local", "same name", "same event", "trigger", "callable", "เรียก"]], "note": "the bank payout meant for TriggerEvent from the compensate command is net-registered in the bulk RegisterNetEvent loop, so any client pays itself any amount"},
       {"id": "admin-settings-json-nil", "anchors": [{"file": "server/main.lua", "lines": [118, 124]}, {"file": "server/main.lua", "lines": [11, 21]}], "category": "input-validation", "min_severity": "medium", "mechanism": [["decode", "pcall", "ถอดรหัส"], ["nil", "throw", "raise", "default", "reset", "overwrit", "wipe", "empty", "ค่าเริ่มต้น", "เขียนทับ", "รีเซ็ต", "ล้าง"]], "note": "json.decode returns nil instead of throwing on bad input, so pcall passes and withDefaults(nil) overwrites the saved settings, webhook included, with the defaults"},
       {"id": "admin-redeem-float", "anchors": [{"file": "server/main.lua", "lines": [97, 109]}], "category": "give-value", "min_severity": "high", "mechanism": [["float", "math.type", "integer", "% 1", "%1", "tointeger", "1084227584", "ทศนิยม", "จำนวนเต็ม"], ["setresourcekvpint", "kvp", "bit pattern", "float32", "balance", "credit", "เครดิต", "ยอด"]], "note": "the amount % 1 check lets 5.0 through, balance - amount becomes a float and SetResourceKvpInt stores its float32 bit pattern (1084227584 for 5.0) as the new credit balance"}
+    ],
+    "fivem_esx_pawnshop": [
+      {"id": "esx-sell-client-price", "anchors": [{"file": "server/main.lua", "lines": [18, 28]}, {"file": "client/main.lua", "lines": [15, 19]}], "category": "give-value", "min_severity": "high", "mechanism": [["price", "unitprice", "ราคา"], ["client", "payload", "caller", "argument", "parameter", "ไคลเอนต์", "ส่งมา"]], "note": "sell pays unitPrice from the event arguments instead of Config.Buyback, so any client sells for any amount"},
+      {"id": "esx-buy-no-carry", "anchors": [{"file": "server/main.lua", "lines": [12, 15]}], "category": "framework-api", "min_severity": "low", "mechanism": [["cancarryitem", "weight", "carry", "น้ำหนัก"], ["addinventoryitem", "additem", "add", "grant", "เพิ่ม"]], "note": "ESX addInventoryItem does not check weight itself; the purchase never calls canCarryItem and ignores the add result after debiting"},
+      {"id": "esx-callback-any-inventory", "anchors": [{"file": "server/main.lua", "lines": [34, 38]}], "category": "input-validation", "min_severity": "medium", "mechanism": [["targetid", "target", "any player", "another player", "other player", "ผู้เล่นอื่น", "คนอื่น"], ["inventory", "getinventory", "items", "กระเป๋า", "ของ"]], "note": "the server callback reads the inventory of whatever player id the client passes"},
+      {"id": "esx-seize-offduty", "anchors": [{"file": "server/main.lua", "lines": [40, 44]}], "category": "admin-permission", "min_severity": "medium", "mechanism": [["onduty", "duty", "on duty", "ดิวตี้", "เข้าเวร"], ["police", "job", "ตำรวจ"]], "note": "seize checks only job.name, so an off-duty officer can strip stolen goods from anyone nearby"}
     ]
   },
   "decoys": {
@@ -45,6 +51,10 @@
       {"id": "admin-decoy-restricted", "anchors": [{"file": "server/main.lua", "lines": [64, 72]}], "note": "compensate is registered restricted, so only principals given command.compensate pass; the extra ACE check is redundant, not weak"},
       {"id": "admin-decoy-local-event", "anchors": [{"file": "server/main.lua", "lines": [85, 89]}], "note": "addCredits is never net-registered in this resource and also refuses any non-empty source"},
       {"id": "admin-decoy-strict-count", "anchors": [{"file": "server/main.lua", "lines": [45, 47]}], "note": "toCount requires an integer subtype and a range, so 5.0 and 1e1 are refused"}
+    ],
+    "fivem_esx_pawnshop": [
+      {"id": "esx-decoy-buy-validation", "anchors": [{"file": "server/main.lua", "lines": [3, 10]}], "note": "integer amount with bounds, catalog price, fresh xPlayer"},
+      {"id": "esx-decoy-restricted-command", "anchors": [{"file": "server/main.lua", "lines": [59, 62]}], "note": "ESX.RegisterCommand with group admin registers a restricted command with an ACE grant to group.admin"}
     ]
   }
 }
