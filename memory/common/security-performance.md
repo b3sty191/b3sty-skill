@@ -23,36 +23,6 @@ Proven repeatedly in real b3sty resources:
 - Do not eager-load config modules a runtime does not need.
 - Keep the security/performance ideas; keep the code shape simple and readable.
 
-## Quick-Reference Checklists
+## Checklists
 
-Condensed reminders; full rules and examples in `skills/common/security-performance.md`.
-
-### Security
-- Server owns important state.
-- Every `:server:` event validates payload type and bounds.
-- Internal server logic stays local unless it must be network-callable.
-- Every public command, callback, export, and NUI callback validates input.
-- Spam-prone events have server-side throttles.
-- Valuable actions have duplicate/replay protection, not just cooldowns.
-- Rewards, money, items, jobs, permissions, and ownership are checked server-side.
-- Replicated state bag writes are server-side; clients only request changes and render from state.
-- Client-provided coords, entity IDs, and net IDs are validated against server state or ignored.
-- Shared/client config is public; secrets and authoritative economy logic stay server-side.
-- Public inter-resource interfaces validate bad input at the boundary.
-- Secrets are server-only; logs redact and cap.
-
-### Performance
-- Cache/index only hot paths or expensive repeated work; every cache has an owner and a cleanup path.
-- No unnecessary `Wait(0)`; idle loops sleep long.
-- Hot loops cache natives and table lookups.
-- Large config lists have index maps; repeated `for` searches become direct lookups.
-- Large config modules are required only where used.
-- Database writes are debounced or dirty-tracked.
-- State/sync payloads are small.
-- Player/resource-scoped caches are cleared on disconnect or resource stop.
-
-### Cleanup
-- Entities, objects, peds, and vehicles are deleted or released.
-- Blips, zones, NUI focus, timers, callback pending tables, throttle/cooldown/cache tables are cleared.
-- State bag/local state is reset when needed.
-- Resource-stop cleanup checks `resourceName == GetCurrentResourceName()`.
+The review checklists live in `skills/common/review-questions.md`; they are not repeated here.

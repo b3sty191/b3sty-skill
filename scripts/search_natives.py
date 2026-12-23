@@ -18,6 +18,7 @@ Pure standard library.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import re
 import sys
 from pathlib import Path
@@ -76,10 +77,23 @@ def matches(name: str, block: list[str], query: str, partial: bool) -> bool:
     return name in candidates
 
 
+def dump_path(game: str) -> Path:
+    """A synced cache (`sync_natives.py`) wins over the bundled copy."""
+    if game == "fivem":
+        spec = importlib.util.spec_from_file_location("sync_natives", Path(__file__).with_name("sync_natives.py"))
+        if spec and spec.loader:
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            cached = module.cached_reference()
+            if cached.is_file():
+                return cached
+    return DUMPS[game]
+
+
 def search(query: str, games: list[str], partial: bool, limit: int) -> list[tuple[str, str, list[str]]]:
     found = []
     for game in games:
-        path = DUMPS[game]
+        path = dump_path(game)
         if not path.is_file():
             continue
         for name, block in entries(path):
@@ -135,7 +149,9 @@ def main() -> int:
     games = ["fivem", "redm"] if args.game == "both" else [args.game]
     found = search(args.query, games, args.partial, max(1, args.limit))
     if not found:
-        print(f"no native matches {args.query!r} ({', '.join(games)}); try --partial or the hash")
+        missing = [g for g in games if not dump_path(g).is_file()]
+        hint = f"; no reference for {', '.join(missing)} - run sync_natives.py" if missing else ""
+        print(f"no native matches {args.query!r} ({', '.join(games)}); try --partial or the hash{hint}")
         return 1
     for game, name, block in found:
         print(f"===== {game}: {name} =====")

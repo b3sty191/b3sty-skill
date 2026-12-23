@@ -31,6 +31,9 @@ jobs:
       - run: python scripts/b3sty_audit_ledger.py --selftest
       - run: python scripts/validate_audit_findings.py --selftest
       - run: python scripts/search_natives.py --selftest
+      - run: python scripts/sync_natives.py && python scripts/search_natives.py GetEntityHealth --game fivem
+        env:
+          B3STY_CACHE: ${{ runner.temp }}/b3sty-cache
       - run: python evals/score.py --selftest
       - run: python evals/prepare_blind_run.py --out "$RUNNER_TEMP/blind"
       - run: python scripts/build_upload_zip.py
